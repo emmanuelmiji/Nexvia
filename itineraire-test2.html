@@ -60,6 +60,24 @@ summary{font-weight:700;cursor:pointer;padding:6px 0}
 .me svg{display:block;filter:drop-shadow(0 2px 4px #0006)}
 .me:not(.nav) .arrow{display:none}
 .me.nav .dotc{display:none}
+#panel{background:#14213d;color:#fff;box-shadow:0 -8px 28px #0008}
+.grab{background:#3a4a70}
+#dest{color:#fff}
+#addr,#msg,.alt .d,.alt .via,#live .d,#steps small,.note{color:#a9b4cc}
+.modes{background:#0e1830}
+.modes button{color:#a9b4cc}
+.modes button.on{background:#27385e;color:#fff;box-shadow:none}
+.alt{background:#1b2a4a;border-color:#2c3b5e;color:#fff}
+.alt.on{border-color:var(--gold);background:#2b2a22}
+.alt .fast{background:#123e3c;color:#5fe0d0}
+#live button{background:#1b2a4a;border-color:#2c3b5e;color:#fff}
+#live #stop{background:#d93025;border-color:#d93025}
+summary{color:#fff}
+.hd{display:flex;align-items:flex-start;gap:8px;margin-bottom:12px}
+.hd .t{flex:1;min-width:0}
+.hd p{margin:0}
+.hd #addr{margin-top:2px}
+.sq{width:44px;height:44px;border-radius:12px;border:1px solid #2c3b5e;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;text-decoration:none;flex:none;padding:0}
 </style>
 </head>
 <body>
@@ -68,8 +86,7 @@ summary{font-weight:700;cursor:pointer;padding:6px 0}
 <div id="nav" hidden><span id="nv-d"></span><span id="nv-t"></span></div>
 <div id="panel">
   <div class="grab"></div>
-  <p id="dest">Destination</p>
-  <p id="addr"></p>
+  <div class="hd"><div class="t"><p id="dest">Destination</p><p id="addr"></p></div><button id="loc" class="sq" type="button" aria-label="Ma position" title="Ma position">📍</button><a id="gm" class="sq" target="_blank" rel="noopener" href="#" aria-label="Ouvrir dans Google Maps" title="Ouvrir dans Google Maps">🗺️</a></div>
   <div class="modes">
     <button id="m-car" class="on" type="button">🚗 Voiture</button>
     <button id="m-foot" type="button">🚶 À pied</button>
@@ -79,10 +96,6 @@ summary{font-weight:700;cursor:pointer;padding:6px 0}
   <button id="go" type="button" hidden>▶ Démarrer</button>
   <div id="live" hidden><span id="lvw"><span id="lv"></span></span><button id="vx" type="button">🔊</button><button id="stop" type="button">Arrêter</button></div>
   <details id="det" hidden><summary>Voir les étapes</summary><ol id="steps"></ol></details>
-  <div class="btns">
-    <button id="loc" type="button">📍 Ma position</button>
-    <a id="gm" class="main" target="_blank" rel="noopener" href="#">Ouvrir dans Google Maps</a>
-  </div>
   <p class="note">Page de test. Temps estimés sans trafic. Touche la carte pour choisir un autre départ.</p>
 </div>
 
@@ -100,30 +113,32 @@ summary{font-weight:700;cursor:pointer;padding:6px 0}
   document.getElementById("dest").textContent = ok ? nom : "Exemple : Gombe (ajoute ?lat=…&lng=… à l'adresse)";
   document.getElementById("addr").textContent = adr;
 
-  var COL = {water:"#bcd7ea", green:"#d5ebe1", ink:"#33405c"};
+  var THEME = P.get("theme") || "soft";
+  var PAL = THEME === "dark" ? {bg:"#0f1a2e", water:"#0b2a47", green:"#12333a", res:"#13203a", ind:"#16223b", hosp:"#2a1c2a", school:"#2a2a22", cem:"#12303a", bld:"#1a2945", bldo:"#223256", bld3:"#1f2f50", minor:"#2b3b5c", minorO:"#0f1a2e", major:"#8a6414", majorO:"#3a2a06", hwy:"#f2a900", hwyO:"#8a5d00", txt:"#c9d3ea", halo:"#0f1a2e", wtxt:"#6fa6d6"}
+    : {bg:"#e6ebf2", water:"#a9c9df", green:"#cfe3d9", res:"#e9edf3", ind:"#e1e5ed", hosp:"#f4dedb", school:"#f2e8cc", cem:"#d6e6dd", bld:"#d8dee8", bldo:"#c6cedb", bld3:"#d0d7e3", minor:"#f7f8fb", minorO:"#cdd4e0", major:"#fbe7ae", majorO:"#dfb347", hwy:"#f2a900", hwyO:"#b97f00", txt:"#2b3858", halo:"#eef1f6", wtxt:"#3d7aa8"};
   function patchStyle(s){
     s.layers.forEach(function(l){
       var id = l.id, t = l.type; l.paint = l.paint || {}; var p = l.paint;
-      if (t === "background") p["background-color"] = "#f4f6fa";
-      else if (id === "Water" || id === "Water intermittent") p["fill-color"] = COL.water;
-      else if (id === "River" || id === "River tunnel") p["line-color"] = COL.water;
-      else if (/^(Meadow|Scrub|Crop|Forest|Wood|Grass)$/.test(id)) p["fill-color"] = COL.green;
-      else if (id === "Residential") p["fill-color"] = "#eff1f5";
-      else if (id === "Industrial") p["fill-color"] = "#e9ebf1";
-      else if (id === "Hospital") p["fill-color"] = "#fde8e6";
-      else if (id === "School" || id === "Stadium") p["fill-color"] = "#fbf0d4";
-      else if (id === "Cemetery") p["fill-color"] = "#dfeee6";
-      else if (id === "Building") { p["fill-color"] = "#e4e7ee"; p["fill-outline-color"] = "#d3d8e2"; }
-      else if (id === "Building 3D") p["fill-extrusion-color"] = "#dde1ea";
-      else if (id === "Minor road") p["line-color"] = "#ffffff";
-      else if (id === "Minor road outline") p["line-color"] = "#d9dee7";
-      else if (id === "Major road") p["line-color"] = "#fff1c4";
-      else if (id === "Major road outline") p["line-color"] = "#e9bd4a";
-      else if (id === "Highway") p["line-color"] = "#f2a900";
-      else if (id === "Highway outline") p["line-color"] = "#c98600";
+      if (t === "background") p["background-color"] = PAL.bg;
+      else if (id === "Water" || id === "Water intermittent") p["fill-color"] = PAL.water;
+      else if (id === "River" || id === "River tunnel") p["line-color"] = PAL.water;
+      else if (/^(Meadow|Scrub|Crop|Forest|Wood|Grass)$/.test(id)) p["fill-color"] = PAL.green;
+      else if (id === "Residential") p["fill-color"] = PAL.res;
+      else if (id === "Industrial") p["fill-color"] = PAL.ind;
+      else if (id === "Hospital") p["fill-color"] = PAL.hosp;
+      else if (id === "School" || id === "Stadium") p["fill-color"] = PAL.school;
+      else if (id === "Cemetery") p["fill-color"] = PAL.cem;
+      else if (id === "Building") { p["fill-color"] = PAL.bld; p["fill-outline-color"] = PAL.bldo; }
+      else if (id === "Building 3D") p["fill-extrusion-color"] = PAL.bld3;
+      else if (id === "Minor road") p["line-color"] = PAL.minor;
+      else if (id === "Minor road outline") p["line-color"] = PAL.minorO;
+      else if (id === "Major road") p["line-color"] = PAL.major;
+      else if (id === "Major road outline") p["line-color"] = PAL.majorO;
+      else if (id === "Highway") p["line-color"] = PAL.hwy;
+      else if (id === "Highway outline") p["line-color"] = PAL.hwyO;
       else if (t === "symbol" && l.layout && l.layout["text-field"]) {
-        p["text-color"] = /water|ocean|lake|river/i.test(id) ? "#4b86b5" : COL.ink;
-        p["text-halo-color"] = "#ffffff"; p["text-halo-width"] = 1.4;
+        p["text-color"] = /water|ocean|lake|river/i.test(id) ? PAL.wtxt : PAL.txt;
+        p["text-halo-color"] = PAL.halo; p["text-halo-width"] = 1.4;
       }
     });
     return s;
@@ -151,7 +166,7 @@ summary{font-weight:700;cursor:pointer;padding:6px 0}
     map.addLayer({id:"alt-case", type:"line", source:"routes", layout:lay, paint:{"line-color":"#ffffff", "line-width":10}}, before);
     map.addLayer({id:"alt", type:"line", source:"routes", layout:lay, paint:{"line-color":"#8b97ab", "line-width":6}}, before);
     map.addLayer({id:"sel-case", type:"line", source:"routes", layout:lay, paint:{"line-color":"#ffffff", "line-width":14}}, before);
-    map.addLayer({id:"sel", type:"line", source:"routes", layout:lay, paint:{"line-color":"#14213d", "line-width":8}}, before);
+    map.addLayer({id:"sel", type:"line", source:"routes", layout:lay, paint:{"line-color":(THEME === "dark" ? "#f2a900" : "#14213d"), "line-width":8}}, before);
     ready = true;
     var de = document.createElement("div"); de.className = "dest";
     de.innerHTML = '<div class="pinb"><span>' + (EMO[cat] || "📍") + '</span></div>';
