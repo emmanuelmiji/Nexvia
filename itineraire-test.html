@@ -16,15 +16,25 @@ html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Seg
 #top .tag{margin-left:auto;font-size:11px;background:#ffffff26;border-radius:999px;padding:3px 8px;white-space:nowrap}
 #map{position:absolute;inset:0}
 .leaflet-top{top:calc(env(safe-area-inset-top) + 64px)}
-#panel{position:absolute;z-index:1000;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0b1f3a30;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px)}
+#panel{position:absolute;z-index:1000;left:0;right:0;bottom:0;max-height:58vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0b1f3a30;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px)}
 #dest{font-weight:700;font-size:16px;margin:0 0 2px}
 #addr{color:var(--mut);font-size:13px;margin:0 0 10px}
 .modes{display:flex;gap:8px;margin-bottom:10px}
 .modes button{flex:1;border:1px solid var(--ln);background:#fff;border-radius:12px;padding:10px 6px;font-size:14px;font-weight:600;color:var(--tx)}
 .modes button.on{background:var(--acc);border-color:var(--acc);color:#fff}
-#res{font-size:22px;font-weight:700;margin:2px 0 2px}
-#res small{font-size:14px;font-weight:500;color:var(--mut)}
+#alts{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.alt{display:flex;align-items:center;gap:10px;text-align:left;border:1.5px solid var(--ln);background:#fff;border-radius:14px;padding:10px 12px;color:var(--tx);font-size:14px}
+.alt.on{border-color:var(--acc);background:#eef5ff}
+.alt b{font-size:20px}
+.alt .d{color:var(--mut);font-size:13px}
+.alt .via{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.alt .fast{margin-left:auto;font-size:11px;font-weight:700;color:#0a7a3d;background:#dff5e7;border-radius:999px;padding:3px 8px;white-space:nowrap}
 #msg{font-size:13px;color:var(--mut);margin:0 0 10px;min-height:18px}
+details{margin:0 0 10px;font-size:13px}
+summary{font-weight:600;cursor:pointer;padding:6px 0}
+#steps{margin:6px 0 0;padding-left:20px;color:var(--tx)}
+#steps li{margin:0 0 6px}
+#steps small{color:var(--mut)}
 .btns{display:flex;gap:8px}
 .btns a,.btns button{flex:1;text-align:center;text-decoration:none;border-radius:12px;padding:12px 8px;font-size:14px;font-weight:600;border:1px solid var(--ln);background:#fff;color:var(--tx)}
 .btns .main{background:var(--nav);border-color:var(--nav);color:#fff}
@@ -41,72 +51,125 @@ html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Seg
     <button id="m-car" class="on" type="button">🚗 Voiture</button>
     <button id="m-foot" type="button">🚶 À pied</button>
   </div>
-  <p id="res">…</p>
+  <div id="alts"></div>
   <p id="msg"></p>
+  <details id="det" hidden><summary>Voir les étapes</summary><ol id="steps"></ol></details>
   <div class="btns">
     <button id="loc" type="button">📍 Ma position</button>
     <a id="gm" class="main" target="_blank" rel="noopener" href="#">Ouvrir dans Google Maps</a>
   </div>
-  <p class="note">Page de test. Temps estimé sans trafic. Appuie sur la carte pour choisir un autre point de départ.</p>
+  <p class="note">Page de test. Temps estimés sans trafic. Touche la carte pour choisir un autre départ.</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
 (function(){
-  // Destination : ?lat=-4.30&lng=15.30&nom=Pharmacie&adresse=Gombe
-  const q = new URLSearchParams(location.search);
-  const dLat = parseFloat(q.get("lat")), dLng = parseFloat(q.get("lng"));
-  const nom = q.get("nom") || "Destination", adr = q.get("adresse") || "";
-  const ok = isFinite(dLat) && isFinite(dLng);
-  const dest = ok ? [dLat, dLng] : [-4.3070, 15.3020]; // exemple : centre de la Gombe
+  var P = new URLSearchParams(location.search);
+  var MT = P.get("key") || "";
+  try { if (MT) localStorage.setItem("mtkey", MT); else MT = localStorage.getItem("mtkey") || ""; } catch(e) {}
+  var STYLE = P.get("style") || "bright-v2";
+  var dLat = parseFloat(P.get("lat")), dLng = parseFloat(P.get("lng"));
+  var nom = P.get("nom") || "Destination", adr = P.get("adresse") || "";
+  var ok = isFinite(dLat) && isFinite(dLng);
+  var dest = ok ? [dLat, dLng] : [-4.3070, 15.3020];
   document.getElementById("dest").textContent = ok ? nom : "Exemple : Gombe (ajoute ?lat=…&lng=… à l'adresse)";
   document.getElementById("addr").textContent = adr;
 
-  const map = L.map("map", {zoomControl:false}).setView(dest, 14);
+  var map = L.map("map", {zoomControl:false}).setView(dest, 15);
   L.control.zoom({position:"topright"}).addTo(map);
-  const MT = new URLSearchParams(location.search).get("key") || ""; // clé MapTiler, passée dans l'adresse (?key=...)
-  L.tileLayer(MT ? "https://api.maptiler.com/maps/" + (new URLSearchParams(location.search).get("style") || "streets-v2") + "/{z}/{x}/{y}{r}.png?key=" + MT : "https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  var tileUrl = MT ? "https://api.maptiler.com/maps/" + STYLE + "/{z}/{x}/{y}{r}.png?key=" + MT : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  L.tileLayer(tileUrl, {
     maxZoom: 19, detectRetina: false,
     attribution: '&copy; <a href="https://www.maptiler.com/copyright/">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(map);
 
-  const pin = (c) => L.divIcon({className:"", iconSize:[22,22], iconAnchor:[11,11],
-    html:'<div style="width:22px;height:22px;border-radius:50%;background:'+c+';border:3px solid #fff;box-shadow:0 1px 6px #0006"></div>'});
+  function pin(c){ return L.divIcon({className:"", iconSize:[24,24], iconAnchor:[12,12],
+    html:'<div style="width:24px;height:24px;border-radius:50%;background:'+c+';border:3px solid #fff;box-shadow:0 1px 6px #0006"></div>'}); }
   L.marker(dest, {icon: pin("#e5484d")}).addTo(map);
 
-  let start = null, startMarker = null, line = null, mode = "car", seq = 0;
-  const $res = document.getElementById("res"), $msg = document.getElementById("msg"), $gm = document.getElementById("gm");
+  var start = null, startMarker = null, group = L.layerGroup().addTo(map), routes = [], sel = 0, mode = "car", seq = 0;
+  var $alts = document.getElementById("alts"), $msg = document.getElementById("msg"), $gm = document.getElementById("gm");
+  var $det = document.getElementById("det"), $steps = document.getElementById("steps"), $panel = document.getElementById("panel");
 
   function gmLink(){
-    let u = "https://www.google.com/maps/dir/?api=1&destination=" + dest[0] + "," + dest[1];
+    var u = "https://www.google.com/maps/dir/?api=1&destination=" + dest[0] + "," + dest[1];
     if (start) u += "&origin=" + start[0] + "," + start[1];
     $gm.href = u + (mode === "foot" ? "&travelmode=walking" : "&travelmode=driving");
   }
-  function fmtDist(m){ return m < 1000 ? Math.round(m/10)*10 + " m" : (m/1000).toFixed(1).replace(".", ",") + " km"; }
-  function fmtTime(s){ const m = Math.max(1, Math.round(s/60)); return m < 60 ? m + " min" : Math.floor(m/60) + " h " + String(m%60).padStart(2,"0"); }
+  function fmtDist(m){ return m < 1000 ? Math.max(10, Math.round(m/10)*10) + " m" : (m/1000).toFixed(1).replace(".", ",") + " km"; }
+  function fmtTime(s){ var m = Math.max(1, Math.round(s/60)); return m < 60 ? m + " min" : Math.floor(m/60) + " h " + String(m%60).padStart(2,"0"); }
+  function esc(s){ return String(s).replace(/[&<>]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; }); }
+
+  function viaName(r){
+    var best = null, st = (r.legs && r.legs[0] && r.legs[0].steps) || [];
+    st.forEach(function(s){ if ((s.name || s.ref) && (!best || s.distance > best.distance)) best = s; });
+    return best ? (best.name || best.ref) : "";
+  }
+  var DIR = {"left":"à gauche","slight left":"légèrement à gauche","sharp left":"franchement à gauche","right":"à droite","slight right":"légèrement à droite","sharp right":"franchement à droite","straight":"tout droit","uturn":"demi-tour"};
+  function instr(s){
+    var m = s.maneuver || {}, n = s.name ? " sur " + s.name : "", d = DIR[m.modifier] || "";
+    switch (m.type) {
+      case "depart": return "Partir" + n;
+      case "arrive": return "Vous êtes arrivé";
+      case "roundabout": case "rotary": return "Au rond-point, prendre la sortie" + n;
+      case "turn": return "Tourner " + d + n;
+      case "fork": return "Prendre la voie " + d + n;
+      case "end of road": return "Au bout de la route, tourner " + d + n;
+      case "merge": return "Rejoindre" + n;
+      default: return "Continuer " + (d || "tout droit") + n;
+    }
+  }
+
+  function draw(){
+    group.clearLayers();
+    routes.forEach(function(r, i){
+      if (i === sel) return;
+      var ll = r.geometry.coordinates.map(function(c){ return [c[1], c[0]]; });
+      L.polyline(ll, {color:"#fff", weight:10, opacity:.9, bubblingMouseEvents:false}).addTo(group);
+      L.polyline(ll, {color:"#8d9bb0", weight:6, opacity:.95, bubblingMouseEvents:false}).addTo(group).on("click", function(){ pick(i); });
+    });
+    var s = routes[sel]; if (!s) return;
+    var sl = s.geometry.coordinates.map(function(c){ return [c[1], c[0]]; });
+    L.polyline(sl, {color:"#fff", weight:13, opacity:1}).addTo(group);
+    var main = L.polyline(sl, {color:"#1f7ae0", weight:8, opacity:1}).addTo(group);
+    return main;
+  }
+  function fit(){
+    var s = routes[sel]; if (!s) return;
+    var b = L.latLngBounds(s.geometry.coordinates.map(function(c){ return [c[1], c[0]]; }));
+    map.fitBounds(b, {paddingTopLeft:[30,90], paddingBottomRight:[30, $panel.offsetHeight + 24]});
+  }
+  function list(){
+    $alts.innerHTML = routes.map(function(r, i){
+      var v = viaName(r);
+      return '<button type="button" class="alt' + (i === sel ? ' on' : '') + '" data-i="' + i + '"><span><b>' + fmtTime(r.duration) + '</b> <span class="d">· ' + fmtDist(r.distance) + '</span>' +
+        (v ? '<span class="via">via ' + esc(v) + '</span>' : '') + '</span>' + (i === 0 && routes.length > 1 ? '<span class="fast">Le plus rapide</span>' : '') + '</button>';
+    }).join("");
+    Array.prototype.forEach.call($alts.querySelectorAll(".alt"), function(b){ b.onclick = function(){ pick(+b.getAttribute("data-i")); }; });
+    var st = (routes[sel].legs && routes[sel].legs[0] && routes[sel].legs[0].steps) || [];
+    $steps.innerHTML = st.map(function(s){ return '<li>' + esc(instr(s)) + (s.distance > 0 ? ' <small>· ' + fmtDist(s.distance) + '</small>' : '') + '</li>'; }).join("");
+    $det.hidden = !st.length;
+  }
+  function pick(i){ sel = i; draw(); list(); fit(); }
 
   async function route(){
     gmLink();
-    if (!start) { $res.textContent = "Choisis ton départ"; $msg.textContent = "Appuie sur « Ma position » ou touche la carte."; return; }
-    const my = ++seq;
-    $res.textContent = "Calcul…"; $msg.textContent = "";
-    const prof = mode === "foot" ? "routed-foot" : "routed-car";
-    const url = "https://routing.openstreetmap.de/" + prof + "/route/v1/driving/" +
-      start[1] + "," + start[0] + ";" + dest[1] + "," + dest[0] + "?overview=full&geometries=geojson";
+    if (!start) { $alts.innerHTML = ""; $det.hidden = true; $msg.textContent = "Touche « Ma position » ou la carte pour choisir ton départ."; return; }
+    var my = ++seq;
+    $msg.textContent = "Calcul des trajets…";
+    var prof = mode === "foot" ? "routed-foot" : "routed-car";
+    var url = "https://routing.openstreetmap.de/" + prof + "/route/v1/driving/" + start[1] + "," + start[0] + ";" + dest[1] + "," + dest[0] + "?alternatives=true&steps=true&overview=full&geometries=geojson";
     try {
-      const r = await fetch(url);
-      const j = await r.json();
+      var r = await fetch(url), j = await r.json();
       if (my !== seq) return;
-      if (!j.routes || !j.routes[0]) throw new Error("none");
-      const rt = j.routes[0];
-      if (line) map.removeLayer(line);
-      line = L.geoJSON(rt.geometry, {style:{color:"#1f7ae0", weight:6, opacity:.9}}).addTo(map);
-      map.fitBounds(line.getBounds(), {paddingTopLeft:[30,90], paddingBottomRight:[30,290]});
-      $res.innerHTML = fmtTime(rt.duration) + ' <small>· ' + fmtDist(rt.distance) + '</small>';
-      $msg.textContent = mode === "foot" ? "Trajet à pied." : "Trajet en voiture, sans trafic.";
+      if (!j.routes || !j.routes.length) throw new Error("none");
+      routes = j.routes.slice().sort(function(a, b){ return a.duration - b.duration; }).slice(0, 3);
+      sel = 0;
+      $msg.textContent = (mode === "foot" ? "À pied" : "En voiture") + ", sans trafic.";
+      draw(); list(); fit();
     } catch(e){
       if (my !== seq) return;
-      $res.textContent = "Trajet indisponible";
+      routes = []; group.clearLayers(); $alts.innerHTML = ""; $det.hidden = true;
       $msg.textContent = "Impossible de calculer ce trajet. Tu peux l'ouvrir dans Google Maps.";
     }
   }
@@ -117,15 +180,15 @@ html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Seg
     route();
   }
   function locate(){
-    if (!navigator.geolocation) { $msg.textContent = "La localisation n'est pas disponible. Touche la carte pour choisir ton départ."; return; }
+    if (!navigator.geolocation) { $msg.textContent = "Localisation indisponible. Touche la carte pour choisir ton départ."; return; }
     $msg.textContent = "Recherche de ta position…";
     navigator.geolocation.getCurrentPosition(
-      p => setStart([p.coords.latitude, p.coords.longitude]),
-      () => { $msg.textContent = "Position refusée. Touche la carte pour choisir ton départ."; },
+      function(p){ setStart([p.coords.latitude, p.coords.longitude]); },
+      function(){ $msg.textContent = "Position refusée. Touche la carte pour choisir ton départ."; },
       {enableHighAccuracy:true, timeout:12000, maximumAge:30000}
     );
   }
-  map.on("click", e => setStart([e.latlng.lat, e.latlng.lng]));
+  map.on("click", function(e){ setStart([e.latlng.lat, e.latlng.lng]); });
   document.getElementById("loc").onclick = locate;
   function setMode(m){
     mode = m;
@@ -133,8 +196,8 @@ html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Seg
     document.getElementById("m-foot").classList.toggle("on", m === "foot");
     route();
   }
-  document.getElementById("m-car").onclick = () => setMode("car");
-  document.getElementById("m-foot").onclick = () => setMode("foot");
+  document.getElementById("m-car").onclick = function(){ setMode("car"); };
+  document.getElementById("m-foot").onclick = function(){ setMode("foot"); };
   gmLink(); route(); locate();
 })();
 </script>
