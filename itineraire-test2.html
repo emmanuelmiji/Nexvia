@@ -77,6 +77,8 @@ summary{color:#fff}
 .hd .t{flex:1;min-width:0}
 .hd p{margin:0}
 .hd #addr{margin-top:2px}
+.foot{display:flex;gap:8px;margin-top:4px}
+.mini{flex:1;text-align:center;text-decoration:none;border:1px solid #2c3b5e;background:#1b2a4a;color:#fff;border-radius:10px;padding:9px 8px;font-size:13px;font-weight:600}
 .sq{width:44px;height:44px;border-radius:12px;border:1px solid #2c3b5e;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;text-decoration:none;flex:none;padding:0}
 </style>
 </head>
@@ -86,7 +88,7 @@ summary{color:#fff}
 <div id="nav" hidden><span id="nv-d"></span><span id="nv-t"></span></div>
 <div id="panel">
   <div class="grab"></div>
-  <div class="hd"><div class="t"><p id="dest">Destination</p><p id="addr"></p></div><button id="loc" class="sq" type="button" aria-label="Ma position" title="Ma position">📍</button><a id="gm" class="sq" target="_blank" rel="noopener" href="#" aria-label="Ouvrir dans Google Maps" title="Ouvrir dans Google Maps">🗺️</a></div>
+  <div class="hd"><div class="t"><p id="dest">Destination</p><p id="addr"></p></div></div>
   <div class="modes">
     <button id="m-car" class="on" type="button">🚗 Voiture</button>
     <button id="m-foot" type="button">🚶 À pied</button>
@@ -96,6 +98,7 @@ summary{color:#fff}
   <button id="go" type="button" hidden>▶ Démarrer</button>
   <div id="live" hidden><span id="lvw"><span id="lv"></span></span><button id="vx" type="button">🔊</button><button id="stop" type="button">Arrêter</button></div>
   <details id="det" hidden><summary>Voir les étapes</summary><ol id="steps"></ol></details>
+  <div class="foot"><button id="loc" class="mini" type="button">📍 Ma position</button><a id="gm" class="mini" target="_blank" rel="noopener" href="#">Ouvrir dans Google Maps ↗</a></div>
   <p class="note">Page de test. Temps estimés sans trafic. Touche la carte pour choisir un autre départ.</p>
 </div>
 
@@ -115,7 +118,7 @@ summary{color:#fff}
 
   var THEME = P.get("theme") || "soft";
   var PAL = THEME === "dark" ? {bg:"#0f1a2e", water:"#0b2a47", green:"#12333a", res:"#13203a", ind:"#16223b", hosp:"#2a1c2a", school:"#2a2a22", cem:"#12303a", bld:"#1a2945", bldo:"#223256", bld3:"#1f2f50", minor:"#2b3b5c", minorO:"#0f1a2e", major:"#8a6414", majorO:"#3a2a06", hwy:"#f2a900", hwyO:"#8a5d00", txt:"#c9d3ea", halo:"#0f1a2e", wtxt:"#6fa6d6"}
-    : {bg:"#e6ebf2", water:"#a9c9df", green:"#cfe3d9", res:"#e9edf3", ind:"#e1e5ed", hosp:"#f4dedb", school:"#f2e8cc", cem:"#d6e6dd", bld:"#d8dee8", bldo:"#c6cedb", bld3:"#d0d7e3", minor:"#f7f8fb", minorO:"#cdd4e0", major:"#fbe7ae", majorO:"#dfb347", hwy:"#f2a900", hwyO:"#b97f00", txt:"#2b3858", halo:"#eef1f6", wtxt:"#3d7aa8"};
+    : {bg:"#f0eee8", water:"#a8d4f2", green:"#cde8c4", res:"#ebe8e1", ind:"#e5e2da", hosp:"#f9dcd8", school:"#f6ecc8", cem:"#d5e8d0", bld:"#e2ded5", bldo:"#d3cec3", bld3:"#dad6cc", minor:"#ffffff", minorO:"#d9d5cc", major:"#ffeaa8", majorO:"#e8b84a", hwy:"#f9a825", hwyO:"#d48806", txt:"#3c4658", halo:"#ffffff", wtxt:"#2f78b5"};
   function patchStyle(s){
     s.layers.forEach(function(l){
       var id = l.id, t = l.type; l.paint = l.paint || {}; var p = l.paint;
@@ -341,8 +344,11 @@ summary{color:#fff}
     $msg.textContent = "Recherche de ta position…";
     navigator.geolocation.getCurrentPosition(
       function(p){ setStart([p.coords.latitude, p.coords.longitude]); },
-      function(){ $msg.textContent = "Position refusée. Touche la carte pour choisir ton départ."; },
-      {enableHighAccuracy:true, timeout:12000, maximumAge:30000}
+      function(err){
+        var c = err && err.code;
+        $msg.textContent = c === 1 ? "Localisation bloquée. Ouvre cette page dans Safari ou Chrome et autorise la localisation, ou touche la carte pour choisir ton départ." : c === 3 ? "La localisation met trop de temps. Réessaie, ou touche la carte pour choisir ton départ." : "Position introuvable. Touche la carte pour choisir ton départ.";
+      },
+      {enableHighAccuracy:true, timeout:20000, maximumAge:30000}
     );
   }
   function setMode(m){
