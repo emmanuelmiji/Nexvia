@@ -64,9 +64,10 @@ html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Seg
 
   const map = L.map("map", {zoomControl:false}).setView(dest, 14);
   L.control.zoom({position:"topright"}).addTo(map);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  const MT = new URLSearchParams(location.search).get("key") || ""; // clé MapTiler, passée dans l'adresse (?key=...)
+  L.tileLayer(MT ? "https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=" + MT : "https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    attribution: '&copy; <a href="https://www.maptiler.com/copyright/">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(map);
 
   const pin = (c) => L.divIcon({className:"", iconSize:[22,22], iconAnchor:[11,11],
