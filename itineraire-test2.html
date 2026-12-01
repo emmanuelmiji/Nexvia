@@ -253,7 +253,7 @@ summary{color:#fff}
     $alts.innerHTML = routes.map(function(r, i){
       var v = viaName(r);
       return '<button type="button" class="alt' + (i === sel ? ' on' : '') + '" data-i="' + i + '"><span><b>' + fmtTime(r.duration) + '</b> <span class="d">· ' + fmtDist(r.distance) + '</span>' +
-        (v ? '<span class="via">via ' + esc(v) + '</span>' : '') + '</span>' + (r._hit ? '<span class="fast bad">🚦 Trafic signalé</span>' : (i === 0 && routes.length > 1 ? '<span class="fast">Le plus rapide</span>' : '')) + '</button>';
+        (v ? '<span class="via">via ' + esc(v) + '</span>' : '') + '</span>' + (r._hit ? '<span class="fast bad">🚦 Trafic signalé</span>' : (r._eviter ? '<span class="fast">Évite le trafic</span>' : (i === 0 && routes.length > 1 ? '<span class="fast">Le plus rapide</span>' : ''))) + '</button>';
     }).join("");
     Array.prototype.forEach.call($alts.querySelectorAll(".alt"), function(b){ b.onclick = function(){ pick(+b.getAttribute("data-i")); }; });
     var st = (routes[sel].legs && routes[sel].legs[0] && routes[sel].legs[0].steps) || [];
@@ -357,6 +357,24 @@ summary{color:#fff}
       .catch(function(){ toast("Impossible d'envoyer"); });
   }
 
+  function avoidPts(){
+    return reports.filter(function(x){ return dseg([x.lat, x.lng], start, dest) < 1500; }).slice(0, 8).map(function(x){ return [x.lat, x.lng]; });
+  }
+  async function getRoutes(avoid, prof){
+    try {
+      var body = {start:start, dest:dest, mode:mode, avoid: avoid ? avoidPts() : []};
+      if (!avoid || body.avoid.length) {
+        var r = await fetch("/api/itineraire", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body)});
+        var j = await r.json();
+        if (j && j.ok && j.routes && j.routes.length) return j.routes;
+      }
+    } catch(e) {}
+    if (avoid) return [];
+    var u = "https://routing.openstreetmap.de/" + prof + "/route/v1/driving/" + start[1] + "," + start[0] + ";" + dest[1] + "," + dest[0] + "?alternatives=true&steps=true&overview=full&geometries=geojson";
+    var r2 = await fetch(u), j2 = await r2.json();
+    return (j2.routes || []).slice().sort(function(a, b){ return a.duration - b.duration; });
+  }
+
   async function route(){
     gmLink();
     if (!start) { $alts.innerHTML = ""; $det.hidden = true; $msg.textContent = "Touche « Ma position » ou la carte pour choisir ton départ."; return; }
@@ -365,12 +383,18 @@ summary{color:#fff}
     var prof = mode === "foot" ? "routed-foot" : "routed-car";
     var url = "https://routing.openstreetmap.de/" + prof + "/route/v1/driving/" + start[1] + "," + start[0] + ";" + dest[1] + "," + dest[0] + "?alternatives=true&steps=true&overview=full&geometries=geojson";
     try {
-      var r = await fetch(url), j = await r.json();
+      var first = await getRoutes(false, prof);
       if (my !== seq) return;
-      if (!j.routes || !j.routes.length) throw new Error("none");
-      routes = j.routes.slice().sort(function(a, b){ return a.duration - b.duration; }).slice(0, 3);
+      if (!first.length) throw new Error("none");
+      routes = first.slice(0, 3);
       routes.forEach(function(r){ r._hit = hitCount(r); });
+      if (reports.length && routes.every(function(r){ return r._hit; })) {
+        var ex = await getRoutes(true, prof);
+        if (my !== seq) return;
+        ex.forEach(function(r){ r._hit = hitCount(r); r._eviter = true; routes.push(r); });
+      }
       routes.sort(function(a, b){ return (a.duration + (a._hit ? 600 : 0)) - (b.duration + (b._hit ? 600 : 0)); });
+      routes = routes.slice(0, 3);
       sel = 0;
       $msg.textContent = (mode === "foot" ? "À pied" : "En voiture") + (routes[0]._hit ? ", trafic signalé sur ce trajet." : ", aucun trafic signalé.");
       draw(); list(); if (!navOn) fit(); prep(); ui();
