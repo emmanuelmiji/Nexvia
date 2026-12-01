@@ -38,12 +38,25 @@ summary{font-weight:600;cursor:pointer;padding:6px 0}
 .btns{display:flex;gap:8px}
 .btns a,.btns button{flex:1;text-align:center;text-decoration:none;border-radius:12px;padding:12px 8px;font-size:14px;font-weight:600;border:1px solid var(--ln);background:#fff;color:var(--tx)}
 .btns .main{background:var(--nav);border-color:var(--nav);color:#fff}
+[hidden]{display:none!important}
+#nav{position:absolute;z-index:1001;top:calc(env(safe-area-inset-top) + 56px);left:10px;right:60px;background:var(--nav);color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px #0006}
+#nv-d{font-size:22px;font-weight:800;white-space:nowrap}
+#nv-t{font-size:15px;line-height:1.25}
+#go{width:100%;border:0;border-radius:14px;padding:14px;font-size:16px;font-weight:700;background:#0a7a3d;color:#fff;margin:0 0 10px}
+#live{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+#live #lv{font-size:15px}
+#live #lv b{font-size:24px}
+#live .d{color:var(--mut)}
+#live button{border:1px solid var(--ln);background:#fff;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;color:var(--tx)}
+#live #stop{background:#d93025;border-color:#d93025;color:#fff}
+#live #lvw{flex:1}
 .note{font-size:11px;color:var(--mut);margin:10px 0 0}
 </style>
 </head>
 <body>
 <div id="top"><a href="/" aria-label="Retour">‹</a><span class="t">Itinéraire</span><span class="tag">Test fermé</span></div>
 <div id="map"></div>
+<div id="nav" hidden><span id="nv-d"></span><span id="nv-t"></span></div>
 <div id="panel">
   <p id="dest">Destination</p>
   <p id="addr"></p>
@@ -52,6 +65,8 @@ summary{font-weight:600;cursor:pointer;padding:6px 0}
     <button id="m-foot" type="button">🚶 À pied</button>
   </div>
   <div id="alts"></div>
+  <button id="go" type="button" hidden>▶ Démarrer</button>
+  <div id="live" hidden><span id="lvw"><span id="lv"></span></span><button id="vx" type="button">🔊</button><button id="stop" type="button">Arrêter</button></div>
   <p id="msg"></p>
   <details id="det" hidden><summary>Voir les étapes</summary><ol id="steps"></ol></details>
   <div class="btns">
@@ -150,7 +165,66 @@ summary{font-weight:600;cursor:pointer;padding:6px 0}
     $steps.innerHTML = st.map(function(s){ return '<li>' + esc(instr(s)) + (s.distance > 0 ? ' <small>· ' + fmtDist(s.distance) + '</small>' : '') + '</li>'; }).join("");
     $det.hidden = !st.length;
   }
-  function pick(i){ sel = i; draw(); list(); fit(); }
+  function pick(i){ sel = i; draw(); list(); fit(); prep(); }
+
+  var navOn = false, watchId = null, voiceOn = true, wake = null, rc = [], cum = [], stepAt = [], stepsArr = [], spoken = {}, offCount = 0, lastIdx = 0;
+  var $go = document.getElementById("go"), $live = document.getElementById("live"), $nav = document.getElementById("nav");
+  function hav(a, b){ var R = 6371000, t = Math.PI/180, dl = (b[0]-a[0])*t, dn = (b[1]-a[1])*t, x = Math.sin(dl/2)*Math.sin(dl/2) + Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)*Math.sin(dn/2); return 2*R*Math.asin(Math.sqrt(x)); }
+  function nearest(p, from){ var bi = 0, bd = 1e12; for (var i = from || 0; i < rc.length; i++){ var d = hav(p, rc[i]); if (d < bd){ bd = d; bi = i; } } return {i:bi, d:bd}; }
+  function prep(){
+    var r = routes[sel]; if (!r) return;
+    rc = r.geometry.coordinates.map(function(c){ return [c[1], c[0]]; });
+    cum = [0]; for (var i = 1; i < rc.length; i++) cum[i] = cum[i-1] + hav(rc[i-1], rc[i]);
+    stepsArr = (r.legs && r.legs[0] && r.legs[0].steps) || [];
+    stepAt = stepsArr.map(function(s){ var l = s.maneuver.location; return nearest([l[1], l[0]], 0).i; });
+    spoken = {}; lastIdx = 0;
+  }
+  function say(t){ if (!voiceOn || !window.speechSynthesis) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; speechSynthesis.speak(u); } catch(e) {} }
+  function ui(){
+    var on = navOn;
+    $nav.hidden = !on; $live.hidden = !on;
+    document.querySelector(".modes").hidden = on; $alts.hidden = on;
+    $det.hidden = on || !stepsArr.length; $go.hidden = on || !routes.length;
+    document.getElementById("loc").hidden = on;
+  }
+  function onFix(pos){
+    var p = [pos.coords.latitude, pos.coords.longitude];
+    if (startMarker) startMarker.setLatLng(p); else startMarker = L.marker(p, {icon: pin("#1f7ae0")}).addTo(map);
+    start = p;
+    var n = nearest(p, Math.max(0, lastIdx - 10));
+    if (n.d > 60) { if (++offCount >= 3) { offCount = 0; document.getElementById("nv-t").textContent = "Recalcul du trajet…"; route(); return; } } else offCount = 0;
+    lastIdx = n.i;
+    var total = cum[cum.length-1], rem = total - cum[n.i], r = routes[sel];
+    if (rem < 30) { arrive(); return; }
+    var k = -1; for (var j = 0; j < stepAt.length; j++){ if (stepAt[j] > n.i) { k = j; break; } }
+    var sd = k >= 0 ? cum[stepAt[k]] - cum[n.i] : rem;
+    var txt = k >= 0 ? instr(stepsArr[k]) : "Continuer tout droit";
+    document.getElementById("nv-d").textContent = fmtDist(sd);
+    document.getElementById("nv-t").textContent = txt;
+    document.getElementById("lv").innerHTML = '<b>' + fmtTime(r.duration * rem / total) + '</b> <span class="d">· ' + fmtDist(rem) + '</span>';
+    if (k >= 0) {
+      if (sd <= 320 && !spoken[k + "a"]) { spoken[k + "a"] = 1; say("Dans " + (Math.round(sd/50)*50) + " mètres, " + txt); }
+      if (sd <= 60 && !spoken[k + "b"]) { spoken[k + "b"] = 1; say(txt); }
+    }
+    map.setView(p, Math.max(map.getZoom(), 17), {animate:true});
+  }
+  function startNav(){
+    if (!routes[sel]) return;
+    if (!navigator.geolocation) { $msg.textContent = "Localisation indisponible."; return; }
+    navOn = true; prep(); ui(); say("Navigation démarrée");
+    watchId = navigator.geolocation.watchPosition(onFix, function(){ document.getElementById("nv-t").textContent = "Position perdue…"; }, {enableHighAccuracy:true, maximumAge:2000, timeout:15000});
+    try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function(w){ wake = w; }).catch(function(){}); } catch(e) {}
+  }
+  function stopNav(){
+    navOn = false;
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    try { if (wake) wake.release(); } catch(e) {}
+    wake = null;
+    try { speechSynthesis.cancel(); } catch(e) {}
+    ui(); fit();
+  }
+  function arrive(){ say("Vous êtes arrivé"); document.getElementById("nv-t").textContent = "Vous êtes arrivé"; document.getElementById("nv-d").textContent = ""; setTimeout(stopNav, 4000); }
 
   async function route(){
     gmLink();
@@ -166,7 +240,7 @@ summary{font-weight:600;cursor:pointer;padding:6px 0}
       routes = j.routes.slice().sort(function(a, b){ return a.duration - b.duration; }).slice(0, 3);
       sel = 0;
       $msg.textContent = (mode === "foot" ? "À pied" : "En voiture") + ", sans trafic.";
-      draw(); list(); fit();
+      draw(); list(); if (!navOn) fit(); prep(); ui();
     } catch(e){
       if (my !== seq) return;
       routes = []; group.clearLayers(); $alts.innerHTML = ""; $det.hidden = true;
@@ -188,7 +262,7 @@ summary{font-weight:600;cursor:pointer;padding:6px 0}
       {enableHighAccuracy:true, timeout:12000, maximumAge:30000}
     );
   }
-  map.on("click", function(e){ setStart([e.latlng.lat, e.latlng.lng]); });
+  map.on("click", function(e){ if (navOn) return; setStart([e.latlng.lat, e.latlng.lng]); });
   document.getElementById("loc").onclick = locate;
   function setMode(m){
     mode = m;
@@ -198,6 +272,9 @@ summary{font-weight:600;cursor:pointer;padding:6px 0}
   }
   document.getElementById("m-car").onclick = function(){ setMode("car"); };
   document.getElementById("m-foot").onclick = function(){ setMode("foot"); };
+  $go.onclick = startNav;
+  document.getElementById("stop").onclick = stopNav;
+  document.getElementById("vx").onclick = function(){ voiceOn = !voiceOn; this.textContent = voiceOn ? "🔊" : "🔇"; if (!voiceOn) { try { speechSynthesis.cancel(); } catch(e) {} } };
   gmLink(); route(); locate();
 })();
 </script>
