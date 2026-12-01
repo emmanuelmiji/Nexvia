@@ -79,6 +79,16 @@ summary{color:#fff}
 .hd #addr{margin-top:2px}
 .foot{display:flex;gap:8px;margin-top:4px}
 .mini{flex:1;text-align:center;text-decoration:none;border:1px solid #2c3b5e;background:#1b2a4a;color:#fff;border-radius:10px;padding:9px 8px;font-size:13px;font-weight:600}
+.pill{border:1px solid #2c3b5e;background:#1b2a4a;color:#fff;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;flex:none}
+.alt .fast.bad{background:#4a1d22;color:#ff8a8a}
+#sheet{position:fixed;inset:0;z-index:50;background:#0007;display:flex;align-items:flex-end}
+#sheet .card{width:100%;background:#14213d;border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);display:flex;flex-direction:column;gap:10px;color:#fff}
+#sheet button{border:1px solid #2c3b5e;background:#1b2a4a;color:#fff;border-radius:14px;padding:16px;font-size:16px;font-weight:700}
+#sheet .x{background:transparent;color:#a9b4cc}
+#sheet .st{font-weight:800;font-size:17px;margin:0 0 4px}
+#toast{position:fixed;z-index:60;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);background:#0a7a3d;color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 6px 20px #0006;max-width:90vw;text-align:center}
+.tr{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;border:3px solid #fff;box-shadow:0 2px 8px #0007;background:#e5484d}
+.tr.p{background:#f2a900}
 .sq{width:44px;height:44px;border-radius:12px;border:1px solid #2c3b5e;background:#1b2a4a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;text-decoration:none;flex:none;padding:0}
 </style>
 </head>
@@ -88,7 +98,7 @@ summary{color:#fff}
 <div id="nav" hidden><span id="nv-d"></span><span id="nv-t"></span></div>
 <div id="panel">
   <div class="grab"></div>
-  <div class="hd"><div class="t"><p id="dest">Destination</p><p id="addr"></p></div></div>
+  <div class="hd"><div class="t"><p id="dest">Destination</p><p id="addr"></p></div><button id="rep" class="pill" type="button">🚦 Signaler</button></div>
   <div class="modes">
     <button id="m-car" class="on" type="button">🚗 Voiture</button>
     <button id="m-foot" type="button">🚶 À pied</button>
@@ -102,6 +112,8 @@ summary{color:#fff}
   <p class="note">Page de test. Temps estimés sans trafic. Touche la carte pour choisir un autre départ.</p>
 </div>
 
+<div id="sheet" hidden><div class="card"><p class="st">Que se passe-t-il ici ?</p><button type="button" data-t="bouchon">🚗 Embouteillage</button><button type="button" data-t="accident">⚠️ Accident</button><button type="button" data-t="bloque">🚧 Route bloquée</button><button type="button" class="x" id="sh-x">Annuler</button></div></div>
+<div id="toast" hidden></div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 (function(){
@@ -170,7 +182,7 @@ summary{color:#fff}
     map.addLayer({id:"alt", type:"line", source:"routes", layout:lay, paint:{"line-color":"#8b97ab", "line-width":6}}, before);
     map.addLayer({id:"sel-case", type:"line", source:"routes", layout:lay, paint:{"line-color":"#ffffff", "line-width":14}}, before);
     map.addLayer({id:"sel", type:"line", source:"routes", layout:lay, paint:{"line-color":(THEME === "dark" ? "#f2a900" : "#14213d"), "line-width":8}}, before);
-    ready = true;
+    ready = true; loadReports(); setInterval(loadReports, 60000);
     var de = document.createElement("div"); de.className = "dest";
     de.innerHTML = '<div class="pinb"><span>' + (EMO[cat] || "📍") + '</span></div>';
     new maplibregl.Marker({element:de, anchor:"bottom"}).setLngLat([dest[1], dest[0]]).addTo(map);
@@ -241,7 +253,7 @@ summary{color:#fff}
     $alts.innerHTML = routes.map(function(r, i){
       var v = viaName(r);
       return '<button type="button" class="alt' + (i === sel ? ' on' : '') + '" data-i="' + i + '"><span><b>' + fmtTime(r.duration) + '</b> <span class="d">· ' + fmtDist(r.distance) + '</span>' +
-        (v ? '<span class="via">via ' + esc(v) + '</span>' : '') + '</span>' + (i === 0 && routes.length > 1 ? '<span class="fast">Le plus rapide</span>' : '') + '</button>';
+        (v ? '<span class="via">via ' + esc(v) + '</span>' : '') + '</span>' + (r._hit ? '<span class="fast bad">🚦 Trafic signalé</span>' : (i === 0 && routes.length > 1 ? '<span class="fast">Le plus rapide</span>' : '')) + '</button>';
     }).join("");
     Array.prototype.forEach.call($alts.querySelectorAll(".alt"), function(b){ b.onclick = function(){ pick(+b.getAttribute("data-i")); }; });
     var st = (routes[sel].legs && routes[sel].legs[0] && routes[sel].legs[0].steps) || [];
@@ -314,6 +326,37 @@ summary{color:#fff}
   }
   function arrive(){ say("Vous êtes arrivé"); document.getElementById("nv-t").textContent = "Vous êtes arrivé 🎉"; document.getElementById("nv-d").textContent = ""; setTimeout(stopNav, 4000); }
 
+  var reports = [], trMarkers = [], toastT = null;
+  var TRE = {bouchon:"🚗", accident:"⚠️", bloque:"🚧"}, TRL = {bouchon:"Embouteillage", accident:"Accident", bloque:"Route bloquée"};
+  function toast(t){ var e = document.getElementById("toast"); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function(){ e.hidden = true; }, 3500); }
+  function dseg(p, a, b){ var k = 111320, c = Math.cos(p[0]*Math.PI/180), px = p[1]*k*c, py = p[0]*k, ax = a[1]*k*c, ay = a[0]*k, bx = b[1]*k*c, by = b[0]*k, dx = bx-ax, dy = by-ay, l = dx*dx + dy*dy, t = l ? ((px-ax)*dx + (py-ay)*dy)/l : 0; t = Math.max(0, Math.min(1, t)); var qx = ax + t*dx, qy = ay + t*dy; return Math.sqrt((px-qx)*(px-qx) + (py-qy)*(py-qy)); }
+  function hitCount(r){ var co = r.geometry.coordinates, c = 0; reports.forEach(function(x){ var p = [x.lat, x.lng]; for (var i = 1; i < co.length; i++){ if (dseg(p, [co[i-1][1], co[i-1][0]], [co[i][1], co[i][0]]) < 60) { c++; break; } } }); return c; }
+  function showReports(){
+    if (!map) return;
+    trMarkers.forEach(function(m){ m.remove(); }); trMarkers = [];
+    reports.forEach(function(x){
+      var d = document.createElement("div"); d.className = "tr" + (x.n >= 2 ? "" : " p"); d.textContent = TRE[x.type] || "🚦"; d.title = (TRL[x.type] || "Trafic") + (x.n > 1 ? " (" + x.n + " signalements)" : "");
+      trMarkers.push(new maplibregl.Marker({element:d}).setLngLat([x.lng, x.lat]).addTo(map));
+    });
+  }
+  function rank(){
+    if (navOn || !routes.length) return;
+    routes.forEach(function(r){ r._hit = hitCount(r); });
+    routes.sort(function(a, b){ return (a.duration + (a._hit ? 600 : 0)) - (b.duration + (b._hit ? 600 : 0)); });
+    sel = 0; draw(); list(); prep();
+    $msg.textContent = (mode === "foot" ? "À pied" : "En voiture") + (routes[0]._hit ? ", trafic signalé sur ce trajet." : ", aucun trafic signalé.");
+  }
+  function loadReports(){
+    fetch("/api/trafic", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){ if (!j || !j.items) return; reports = j.items; showReports(); rank(); }).catch(function(){});
+  }
+  function sendReport(t){
+    var p = start; if (!p) { toast("Choisis d'abord ta position"); return; }
+    fetch("/api/trafic", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({lat:p[0], lng:p[1], type:t})})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ toast(j && j.ok ? "Merci ! Signalement envoyé" : ((j && j.erreur) || "Impossible d'envoyer")); loadReports(); })
+      .catch(function(){ toast("Impossible d'envoyer"); });
+  }
+
   async function route(){
     gmLink();
     if (!start) { $alts.innerHTML = ""; $det.hidden = true; $msg.textContent = "Touche « Ma position » ou la carte pour choisir ton départ."; return; }
@@ -326,8 +369,10 @@ summary{color:#fff}
       if (my !== seq) return;
       if (!j.routes || !j.routes.length) throw new Error("none");
       routes = j.routes.slice().sort(function(a, b){ return a.duration - b.duration; }).slice(0, 3);
+      routes.forEach(function(r){ r._hit = hitCount(r); });
+      routes.sort(function(a, b){ return (a.duration + (a._hit ? 600 : 0)) - (b.duration + (b._hit ? 600 : 0)); });
       sel = 0;
-      $msg.textContent = (mode === "foot" ? "À pied" : "En voiture") + ", sans trafic.";
+      $msg.textContent = (mode === "foot" ? "À pied" : "En voiture") + (routes[0]._hit ? ", trafic signalé sur ce trajet." : ", aucun trafic signalé.");
       draw(); list(); if (!navOn) fit(); prep(); ui();
     } catch(e){
       if (my !== seq) return;
@@ -360,6 +405,9 @@ summary{color:#fff}
   document.getElementById("loc").onclick = locate;
   document.getElementById("m-car").onclick = function(){ setMode("car"); };
   document.getElementById("m-foot").onclick = function(){ setMode("foot"); };
+  document.getElementById("rep").onclick = function(){ if (!start) { toast("Choisis d'abord ta position (touche la carte)"); return; } document.getElementById("sheet").hidden = false; };
+  document.getElementById("sh-x").onclick = function(){ document.getElementById("sheet").hidden = true; };
+  Array.prototype.forEach.call(document.querySelectorAll("#sheet [data-t]"), function(b){ b.onclick = function(){ document.getElementById("sheet").hidden = true; sendReport(b.getAttribute("data-t")); }; });
   $go.onclick = startNav;
   document.getElementById("stop").onclick = stopNav;
   document.getElementById("vx").onclick = function(){ voiceOn = !voiceOn; this.textContent = voiceOn ? "🔊" : "🔇"; if (!voiceOn) { try { speechSynthesis.cancel(); } catch(e) {} } };
