@@ -362,10 +362,12 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
     var before = first ? first.id : undefined;
     var lay = {"line-cap":"round", "line-join":"round"};
     var dk = isDark();
-    if (!map.getLayer("alt-case")) map.addLayer({id:"alt-case", type:"line", source:"routes", layout:lay, paint:{"line-color":dk ? "#0f1a2e" : "#ffffff", "line-width":10}}, before);
-    if (!map.getLayer("alt")) map.addLayer({id:"alt", type:"line", source:"routes", layout:lay, paint:{"line-color":"#8b97ab", "line-width":6}}, before);
-    if (!map.getLayer("sel-case")) map.addLayer({id:"sel-case", type:"line", source:"routes", layout:lay, paint:{"line-color":dk ? "#6b4a00" : "#ffffff", "line-width":14}}, before);
-    if (!map.getLayer("sel")) map.addLayer({id:"sel", type:"line", source:"routes", layout:lay, paint:{"line-color":dk ? "#f2a900" : "#14213d", "line-width":8}}, before);
+    if (!map.getLayer("alt-case")) map.addLayer({id:"alt-case", type:"line", source:"routes", layout:lay, paint:{"line-color":dk ? "#0f1a2e" : "#ffffff", "line-width":["interpolate",["linear"],["zoom"],10,5,14,8,17,14,20,24]}}, before);
+    if (!map.getLayer("alt")) map.addLayer({id:"alt", type:"line", source:"routes", layout:lay, paint:{"line-color":"#8b97ab", "line-width":["interpolate",["linear"],["zoom"],10,3,14,5,17,8,20,14]}}, before);
+    if (!map.getLayer("sel-case")) map.addLayer({id:"sel-case", type:"line", source:"routes", layout:lay, paint:{"line-color":"#ffffff", "line-width":["interpolate",["linear"],["zoom"],10,8,14,12,17,20,20,34]}}, before);
+    if (!map.getLayer("sel")) map.addLayer({id:"sel", type:"line", source:"routes", layout:lay, paint:{"line-color":dk ? "#f2a900" : "#14213d", "line-width":["interpolate",["linear"],["zoom"],10,5,14,8,17,14,20,24]}}, before);
+    if (!map.hasImage("arr")) { var cv = document.createElement("canvas"); cv.width = cv.height = 32; var cx = cv.getContext("2d"); cx.strokeStyle = "#fff"; cx.lineWidth = 5; cx.lineCap = "round"; cx.lineJoin = "round"; cx.beginPath(); cx.moveTo(9, 8); cx.lineTo(22, 16); cx.lineTo(9, 24); cx.stroke(); map.addImage("arr", cx.getImageData(0, 0, 32, 32)); }
+    if (!map.getLayer("dir")) map.addLayer({id:"dir", type:"symbol", source:"routes", layout:{"symbol-placement":"line", "symbol-spacing":70, "icon-image":"arr", "icon-size":["interpolate",["linear"],["zoom"],12,.4,17,.8], "icon-allow-overlap":true, "icon-ignore-placement":true}}, before);
     var firstLoad = !ready; ready = true;
     poiVis(!navOn);
     if (dest) placeDest(destInfo && destInfo.cat);
@@ -452,7 +454,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
     if (!ready || !map.getSource("routes")) return;
     map.getSource("routes").setData({type:"FeatureCollection", features: routes.map(function(r, i){ return {type:"Feature", properties:{idx:i}, geometry:r.geometry}; })});
     var a = ["!=", ["get", "idx"], sel], b = ["==", ["get", "idx"], sel];
-    map.setFilter("alt-case", a); map.setFilter("alt", a); map.setFilter("sel-case", b); map.setFilter("sel", b);
+    map.setFilter("alt-case", a); map.setFilter("alt", a); map.setFilter("sel-case", b); map.setFilter("sel", b); map.setFilter("dir", b);
   }
   function panelPad(){ return window.innerWidth >= 768 ? {top:90, left:430, right:70, bottom:50} : {top:90, left:40, right:70, bottom:Math.min($panel.offsetHeight, window.innerHeight * .62) + 30}; }
   function fit(){
@@ -526,8 +528,13 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
     $("eta").textContent = clock(secs); $("rem").textContent = fmtTime(secs) + " · " + fmtDist(rem);
     $("prog").style.width = Math.max(2, Math.min(100, 100 * cum[n.i] / total)) + "%";
     if (k >= 0) {
-      if (sd <= 320 && !spoken[k + "a"]) { spoken[k + "a"] = 1; say("Dans " + (Math.round(sd/50)*50) + " mètres, " + txt); }
-      if (sd <= 60 && !spoken[k + "b"]) { spoken[k + "b"] = 1; say(txt); }
+      var TI = [500, 200, 80, 25], tier = 0;
+      for (var q2 = TI.length - 1; q2 >= 0; q2--) { if (sd <= TI[q2]) { tier = TI[q2]; break; } }
+      if (tier && !spoken[k + "_" + tier]) {
+        TI.forEach(function(x){ if (x >= tier) spoken[k + "_" + x] = 1; });
+        var low = txt.charAt(0).toLowerCase() + txt.slice(1), dm = sd < 100 ? Math.max(10, Math.round(sd/10)*10) : Math.round(sd/50)*50;
+        say(tier === 25 ? txt : "Dans " + dm + " mètres, " + low);
+      }
     }
     if (follow) {
       var b = Math.min($("nb").offsetHeight + 20, 220), t = $("nav").offsetHeight + 40;
