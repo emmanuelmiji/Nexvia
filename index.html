@@ -1287,6 +1287,23 @@ if (typeof L === "undefined") {
 
   // ---- données supplémentaires ----
   const dejaPresent = l => lieux.some(x => norm(x.nom) === norm(l.nom) || (norm(l.nom).length >= 7 && norm(x.nom).length >= 7 && (norm(x.nom).indexOf(norm(l.nom)) >= 0 || norm(l.nom).indexOf(norm(x.nom)) >= 0) && (!aPosition(l) || !aPosition(x) || distM(x.lat, x.lng, l.lat, l.lng) < 300)) || (aPosition(l) && aPosition(x) && x.cat === l.cat && distM(x.lat, x.lng, l.lat, l.lng) < 40));
+  // Détection de doublons rapide : noms normalisés mis en cache + index par zone (évite de comparer chaque lieu à tous les autres).
+  const nn = o => o._n !== undefined ? o._n : (o._n = norm(o.nom));
+  function indexDedupe() {
+    const exact = new Set(), cells = new Map(), nop = [], CS = 0.004;
+    const add = x => { exact.add(nn(x)); if (aPosition(x)) { const k = Math.floor(x.lat / CS) + "," + Math.floor(x.lng / CS); let a = cells.get(k); if (!a) { a = []; cells.set(k, a); } a.push(x); } else nop.push(x); };
+    lieux.forEach(add);
+    const proche = (l, x, a) => { const b = nn(x);
+      if (a.length >= 7 && b.length >= 7 && (b.indexOf(a) >= 0 || a.indexOf(b) >= 0) && (!aPosition(l) || !aPosition(x) || distM(x.lat, x.lng, l.lat, l.lng) < 300)) return true;
+      return aPosition(l) && aPosition(x) && x.cat === l.cat && distM(x.lat, x.lng, l.lat, l.lng) < 40; };
+    const has = l => { const a = nn(l); if (exact.has(a)) return true;
+      if (!aPosition(l)) return lieux.some(x => proche(l, x, a));
+      const i = Math.floor(l.lat / CS), j = Math.floor(l.lng / CS);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const arr = cells.get((i + di) + "," + (j + dj)); if (arr) for (let n = 0; n < arr.length; n++) if (proche(l, arr[n], a)) return true; }
+      for (let n = 0; n < nop.length; n++) if (proche(l, nop[n], a)) return true;
+      return false; };
+    return { has, add };
+  }
   // Garde uniquement les lieux de Kinshasa : exclut la rive nord du fleuve (Brazzaville, République du Congo).
   // Lieux signalés comme n'étant pas à Kinshasa (à compléter au besoin).
   const EXCLUS_NOMS = [/^\s*(le\s+)?glad\b/i];
@@ -1299,10 +1316,13 @@ if (typeof L === "undefined") {
   function ajouterRefs(liste) {
     // Règle d'affichage : sans adresse exploitable (vide, ou juste le nom de la commune), le lieu n'est pas affiché.
     // « Vérifié » = adresse + téléphone + horaires renseignés ; « Référencé » = adresse seule ou fiche incomplète.
-    (liste || []).forEach(r => { if (!r.nom || !r.adresse || norm(r.adresse) === norm(r.commune || "") || dejaPresent(r) || horsRDC(r.lat, r.lng, r.adresse, r.tel, r.nom)) return;
-      lieux.push({ nom: r.nom, cat: CATS[r.cat] ? r.cat : "autre", type: r.type || "", adresse: r.adresse || "", tel: r.tel || "", horaires: r.horaires || "", lat: r.lat, lng: r.lng, posSource: r.posSource || "", commune: COMMUNES_OUVERTES.includes(r.commune) ? r.commune : "", remarque: r.remarque || "", source: (!r.ext && r.adresse && r.tel && r.horaires) ? "verifie" : "reference" }); });
+    const dp = indexDedupe();
+    (liste || []).forEach(r => { if (!r.nom || !r.adresse || norm(r.adresse) === norm(r.commune || "") || dp.has(r) || horsRDC(r.lat, r.lng, r.adresse, r.tel, r.nom)) return;
+      const e = { nom: r.nom, cat: CATS[r.cat] ? r.cat : "autre", type: r.type || "", adresse: r.adresse || "", tel: r.tel || "", horaires: r.horaires || "", lat: r.lat, lng: r.lng, posSource: r.posSource || "", commune: COMMUNES_OUVERTES.includes(r.commune) ? r.commune : "", remarque: r.remarque || "", source: (!r.ext && r.adresse && r.tel && r.horaires) ? "verifie" : "reference" };
+      lieux.push(e); dp.add(e); });
   }
   function ajouterOSM(data) {
+    const dp = indexDedupe();
     (data.elements || []).forEach(el => {
       const t = el.tags || {}, terrain = ["pitch", "sports_centre", "stadium"].includes(t.leisure);
       if (!t.name && !terrain) return;
@@ -1312,7 +1332,7 @@ if (typeof L === "undefined") {
       const cat = catOSM(t);
       const l = { nom, cat, type: CAT_LABEL[cat], lat, lng, source: "osm", religion: t.religion || "", emoji: t.amenity === "cafe" ? "☕" : t.amenity === "fast_food" ? "🍔" : t.amenity === "nightclub" ? "🎶" : "",
         adresse: [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), tel: t.phone || t["contact:phone"] || "", horaires: t.opening_hours || "" };
-      if (!dejaPresent(l) && !horsRDC(l.lat, l.lng, l.adresse, l.tel, l.nom)) lieux.push(l);
+      if (!dp.has(l) && !horsRDC(l.lat, l.lng, l.adresse, l.tel, l.nom)) { lieux.push(l); dp.add(l); }
     });
   }
   // Commerces inscrits et validés par l'équipe (comptes commerçants) : placés dans la liste, Premium en tête.
@@ -1347,7 +1367,7 @@ if (typeof L === "undefined") {
       const d = await src.p;
       if (!d) { manque.push(src.u); continue; }
       try { src.fn(d); } catch (e) { casse.push(src.u); console.error("Nexvia : données ignorées (" + src.u + ")", e); }
-      construireFiltres(); afficher(false);
+      if (src.u === "references.json") { construireFiltres(); afficher(false); }
     }
     chargementAccueil = false;
     construireFiltres(); afficher(true); rendreAccueil();
