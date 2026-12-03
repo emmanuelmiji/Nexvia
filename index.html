@@ -916,7 +916,7 @@ function noteHTML(l) {
 function actionsHTML(l) {
   return '<div class="actions">' + (l.tel ? '<a class="btn" href="' + esc(telHref(l.tel)) + '">📞 Appeler</a>' : "") +
     (l.tel && !l.sansWa && (l.whatsapp || estMobile(l.tel)) ? '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(waHref(l.tel)) + '">WhatsApp</a>' : "") +
-    (aPosition(l) ? '<a class="btn alt" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + l.lat + ',' + l.lng + '">Itinéraire</a>' : "") + '</div>';
+    (aPosition(l) ? '<a class="btn alt" href="/itineraire?lat=' + l.lat + '&lng=' + l.lng + '&nom=' + encodeURIComponent(l.nom || "") + '&adresse=' + encodeURIComponent(l.adresse || "") + '&cat=' + encodeURIComponent(l.cat || "") + '&src=' + (l.source === "verifie" || l.source === "reference" ? l.source : "") + '&tel=' + encodeURIComponent(l.tel || "") + '">Itinéraire</a>' : "") + '</div>';
 }
 function fiche(l) {
   const col = COULEUR[l.cat] || COULEUR.autre;
