@@ -38,6 +38,11 @@
     if (btn) btn.disabled = true;
     try { await fn(); if (ok) toast(ok); await charger(); } catch (e) { toast(e.message, true); if (btn) btn.disabled = false; }
   }
+  // Paiement mobile money (SasPay) : ouvre la page de paiement, puis la fiche s'active au retour.
+  function payer(plan, btn) {
+    if (btn) btn.disabled = true;
+    api("POST", "commerce/payer", { plan }).then(d => { location.href = d.url; }, e => { toast(e.message, true); if (btn) btn.disabled = false; });
+  }
   const ajoute = (el, ...xs) => el.append(...xs.filter(x => x != null && x !== false));
   const prenom = () => String((etat.utilisateur && etat.utilisateur.nom) || "").trim().split(/\s+/)[0] || "";
   const mois = () => new Date().toISOString().slice(0, 7);
@@ -321,7 +326,7 @@
     if (essaiOk) {
       bouton = [h("button", { class: "btn gold grand", onclick: lancerEssai }, "Essayer " + nbj + " jours gratuits"), h("p", { class: "ou-payer" }, mode === "choix"
         ? h("a", { href: "#", onclick: ev => { ev.preventDefault(); choix = cle; const btn = ev.currentTarget; action(null, () => etat.marque ? api("POST", "commerce/formule", { plan: cle }) : api("POST", "commerce/marque", { nom: String((etat.utilisateur && etat.utilisateur.nom) || "").trim() || "Mon espace", plan: cle })).then(() => { if (!etat.marque || etat.marque.plan_souhaite !== cle) return; formule = cle; vue = "paiement"; rendre(); window.scrollTo(0, 0); }, () => {}); } }, "Ou payer tout de suite")
-        : h("a", { href: "#", onclick: ev => { ev.preventDefault(); formule = cle; api("POST", "commerce/formule", { plan: cle }).then(charger, () => {}); window.open(CFG.ZOLA_LIEN, "_blank", "noopener"); toast("Saisissez " + dollars(p.prix).replace(",", ".") + " (USD) sur la page de paiement."); } }, "Ou payer tout de suite"))];
+        : h("a", { href: "#", onclick: ev => { ev.preventDefault(); payer(cle); } }, "Ou payer tout de suite"))];
     } else if (mode === "choix") bouton = h("button", { class: "btn gold grand", onclick: ev => {
       const btn = ev.currentTarget; choix = cle;
       if (cle === "gratuit") {
@@ -334,7 +339,7 @@
     else if (cle === "gratuit") {
       const n = etat.adresses.filter(a => a.statut !== "refusee").length, libre = etat.marque.plan_effectif === "gratuit" && n < planSaisie().adresses;
       bouton = h("button", { class: "btn " + (libre ? "gold" : "alt") + " grand", disabled: !libre && true, onclick: () => { edition = {}; onglet = "adresses"; rendre(); window.scrollTo(0, 0); } }, libre ? "Ajouter une adresse" : actif ? "Formule actuelle" : "Incluse");
-    } else bouton = h("button", { class: "btn gold grand", onclick: () => { formule = cle; api("POST", "commerce/formule", { plan: cle }).then(charger, () => {}); window.open(CFG.ZOLA_LIEN, "_blank", "noopener"); toast("Saisissez " + dollars(p.prix).replace(",", ".") + " (USD) sur la page de paiement."); } }, actif ? (etat.marque.en_essai ? "Payer pour continuer" : "Renouveler") : "Payer " + dollars(p.prix));
+    } else bouton = h("button", { class: "btn gold grand", onclick: ev => payer(cle, ev.currentTarget) }, actif ? (etat.marque.en_essai ? "Payer pour continuer" : "Renouveler") : "Payer " + dollars(p.prix));
     return h("div", { class: "plan " + cle + (cle === "standard" ? " vedette" : "") },
       cle === "standard" ? h("span", { class: "ruban" }, "Le plus choisi") : null,
       h("h3", {}, couronne(cle, 18), cle !== "gratuit" ? " " : "", p.nom, actif ? h("span", { class: "badge ok", style: "margin-left:6px" }, "Actuelle") : null),
@@ -378,9 +383,8 @@
       etat.marque.essai_disponible && !enCours ? h("div", { class: "alerte ok essai-box" }, h("b", {}, "🎁 Premier mois offert."), " Essayez " + p.nom + " gratuitement pendant " + (etat.essai_jours || 30) + " jours, sans payer. Vous remplissez votre fiche tout de suite ; à la fin de l'essai, vous choisissez de continuer ou non.",
         h("p", {}, h("button", { class: "btn gold", onclick: ev => action(ev.currentTarget, () => api("POST", "commerce/essai", { plan: cle })).then(() => {}, () => {}) }, "Commencer mon essai gratuit"))) : null,
       h("ol", { class: "liste-etapes" },
-        h("li", {}, h("h3", {}, "Payez avec Zola"), h("p", { class: "muted" }, dollars(p.prix) + " par mois (≈ " + dollars(etat.total_avec_frais[cle]) + " avec les frais). Sur la page de paiement, saisissez " + dollars(p.prix).replace(",", ".") + " (USD)."),
-          h("p", {}, h("button", { class: "btn gold small", onclick: () => { window.open(CFG.ZOLA_LIEN, "_blank", "noopener"); toast("Saisissez " + dollars(p.prix).replace(",", ".") + " (USD) sur la page de paiement."); } }, "Payer " + dollars(p.prix)))),
-        h("li", {}, h("h3", {}, "Saisissez votre numéro de référence"), h("p", { class: "muted" }, "Elle s'affiche à la fin du paiement et dans l'e-mail envoyé par Zola (pensez à vérifier vos spams)."), formPaiement(cle)),
+        h("li", {}, h("h3", {}, "Payez par mobile money"), h("p", { class: "muted" }, dollars(p.prix) + " par mois (≈ " + dollars(etat.total_avec_frais[cle]) + " avec les frais). M-Pesa, Airtel Money ou Orange Money : votre abonnement s'active tout seul après le paiement."),
+          h("p", {}, h("button", { class: "btn gold small", onclick: ev => payer(cle, ev.currentTarget) }, "Payer " + dollars(p.prix)))),
         h("li", {}, h("h3", {}, "Remplissez votre fiche"), h("p", { class: "muted" }, "Elle s'ouvre automatiquement quand votre paiement est confirmé."))),
       historique(),
       h("p", {}, h("button", { class: "btn alt small", onclick: () => charger() }, "Actualiser"), " ", h("a", { href: "#", onclick: ev => { ev.preventDefault(); vue = "choix"; rendre(); } }, "← Changer de formule")));
@@ -397,7 +401,7 @@
         h("li", { class: a.tel_verifie ? "fait" : "" }, h("h3", {}, "Vérifier votre numéro"),
           a.tel_verifie ? h("p", { class: "muted" }, "Numéro vérifié.") : [h("p", { class: "muted" }, "Envoyez ce code par WhatsApp à Nexvia RDC, depuis le numéro de cette adresse (" + (a.tel || "") + ") :"), h("p", {}, h("span", { class: "code" }, a.code || "")), h("a", { class: "btn wa small", href: wa(msg), target: "_blank", rel: "noopener" }, "Envoyer mon code par WhatsApp")]),
         payant ? h("li", {}, h("h3", {}, "Payer la formule " + p.nom), h("p", { class: "muted" }, dollars(p.prix) + " par mois (≈ " + dollars(etat.total_avec_frais[fini.plan]) + " avec les frais). Payez, puis saisissez votre numéro de référence."),
-          h("p", {}, h("button", { class: "btn gold small", onclick: () => { window.open(CFG.ZOLA_LIEN, "_blank", "noopener"); toast("Saisissez " + dollars(p.prix).replace(",", ".") + " (USD) sur la page de paiement."); } }, "Payer " + dollars(p.prix))), formPaiement(fini.plan)) : null,
+          h("p", {}, h("button", { class: "btn gold small", onclick: ev => payer(fini.plan, ev.currentTarget) }, "Payer " + dollars(p.prix)))) : null,
         h("li", {}, h("h3", {}, "Validation sous 48 à 72 heures"), h("p", { class: "muted" }, payant ? "Nous vérifions votre adresse. Votre formule " + p.nom + " est activée dès que votre paiement est confirmé (sous 24 heures)." : "Nous vérifions votre commerce et son adresse, puis nous les publions."))),
       h("div", { class: "row" }, h("a", { class: "btn gold", href: "/" }, "Retour à l'accueil"), h("button", { class: "btn alt", onclick: () => { vue = "accueil"; fini = null; rendre(); window.scrollTo(0, 0); } }, "Voir mon espace commerce")));
   }
@@ -440,14 +444,14 @@
     if (m.plan_souhaite && m.plan_souhaite !== "gratuit" && m.plan_effectif === "gratuit" && !etat.demandes.some(d => d.statut === "en_attente" || d.statut === "a_verifier"))
       main.append(h("div", { class: "alerte info" }, "Vous avez choisi la formule ", h("b", {}, etat.plans[m.plan_souhaite].nom), ". Elle sera active après votre paiement."));
     ajoute(main, ...bannieres());
-    main.append(titreSec("Mon abonnement"), h("div", { class: "choix" }, planCarte("gratuit", "tableau"), planCarte("standard", "tableau"), planCarte("premium", "tableau")), formPaiement());
+    main.append(titreSec("Mon abonnement"), h("div", { class: "choix" }, planCarte("gratuit", "tableau"), planCarte("standard", "tableau"), planCarte("premium", "tableau")));
     const hist = historique(); if (hist) main.append(hist);
   }
   function rendre() {
     vider(app); app.append(entete(etat.utilisateur)); document.body.classList.remove("espace-large");
     const main = h("main", {});
     if (vue === "fini" && fini && etat.marque) { app.append(hero("Votre demande est partie", "Nous vérifions votre adresse sous 48 à 72 heures."), main); ecranFini(main); main.append(piedRdc()); return; }
-    if (vue === "paiement" && etat.marque && etat.marque.attente_paiement) { app.append(hero("Payez votre formule", "Réglez avec Zola, puis remplissez votre fiche."), main); ecranPaiement(main); main.append(piedRdc()); return; }
+    if (vue === "paiement" && etat.marque && etat.marque.attente_paiement) { app.append(hero("Payez votre formule", "Réglez par mobile money, puis remplissez votre fiche."), main); ecranPaiement(main); main.append(piedRdc()); return; }
     if (vue === "fiche") { app.append(hero("Votre fiche", "Remplissez les informations de votre adresse. Vous pourrez les modifier ensuite."), main); ecranFiche(main); main.append(piedRdc()); return; }
     if (vue === "choix" || !etat.marque) { app.append(hero("Faites-vous trouver à Kinshasa", "Choisissez la formule qui vous convient."), main); ecranChoix(main); main.append(piedRdc()); return; }
     const m = etat.marque, p = planActuel(), ps = planSaisie(), n = etat.adresses.filter(a => a.statut !== "refusee").length;
@@ -470,7 +474,14 @@
     main.append(h("div", { class: "espace" + (edition ? " seul" : "") }, centre, edition ? null : panneauLateral()), pied, piedRdc());
     app.append(main);
   }
-  charger();
+  // Retour de la page de paiement : on revérifie chez SasPay (quelques essais) avant d'afficher l'état.
+  (async function () {
+    if (new URLSearchParams(location.search).get("paiement") === "retour") {
+      history.replaceState(null, "", location.pathname);
+      for (let i = 0; i < 6; i++) { try { const d = await api("POST", "commerce/payer/verifier", {}); if (d.activees) break; } catch (e) { break; } await new Promise(r => setTimeout(r, 3000)); }
+    }
+    charger();
+  })();
 })();
 </script>
 <script src="/assets/suppr-compte.js?v=2" defer></script>
