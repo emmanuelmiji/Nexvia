@@ -41,7 +41,7 @@
   // Paiement mobile money (SasPay) : ouvre la page de paiement, puis la fiche s'active au retour.
   function payer(plan, btn) {
     if (btn) btn.disabled = true;
-    api("POST", "commerce/payer", { plan }).then(d => { location.href = d.url; }, e => { toast(e.message, true); if (btn) btn.disabled = false; });
+    api("POST", "commerce/payer", { plan, test: new URLSearchParams(location.search).has("test") }).then(d => { location.href = d.url; }, e => { toast(e.message, true); if (btn) btn.disabled = false; });
   }
   const ajoute = (el, ...xs) => el.append(...xs.filter(x => x != null && x !== false));
   const prenom = () => String((etat.utilisateur && etat.utilisateur.nom) || "").trim().split(/\s+/)[0] || "";
