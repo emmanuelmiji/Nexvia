@@ -282,7 +282,7 @@ export async function importerEtRapprocher(env, texteCsv, parUserId) {
 // Peu de requêtes à la base : tout est lu d'un coup, décidé en mémoire, puis écrit en un lot (limite de l'offre gratuite).
 export async function rapprocher(env, compter) {
   const db = await base(env);
-  const dems = (await db.prepare("SELECT d.*, m.plan AS m_plan, m.plan_fin AS m_fin FROM demandes_paiement d JOIN marques m ON m.id = d.marque_id WHERE d.statut IN ('en_attente','a_verifier') ORDER BY d.id").all()).results || [];
+  const dems = (await db.prepare("SELECT d.*, m.plan AS m_plan, m.plan_fin AS m_fin FROM demandes_paiement d JOIN marques m ON m.id = d.marque_id WHERE d.statut IN ('en_attente','a_verifier') AND d.ref NOT LIKE 'SAS-%' ORDER BY d.id").all()).results || [];
   if (!dems.length) return { activees: 0, a_verifier: 0 };
   const zmap = {};
   for (let i = 0; i < dems.length; i += 90) {
