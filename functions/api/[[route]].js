@@ -430,10 +430,17 @@ async function demanderPaiement({ request, env }) {
 
 // Paiement SasPay : crée la session de paiement (mobile money) et renvoie l'adresse de la page de paiement.
 async function payerEnLigne({ request, env, url }) {
-  const user = await exigerUser(request, env), db = await C.base(env), marque = await marqueDe(db, user.id);
-  if (!marque) refuse("Ajoutez d'abord votre adresse.", 409);
+  const user = await exigerUser(request, env), db = await C.base(env);
   const b = await lireJson(request);
   const plan = b.plan === "premium" ? "premium" : b.plan === "standard" ? "standard" : refuse("Choisissez une formule.");
+  let marque = await marqueDe(db, user.id);
+  if (!marque) {   // pas encore d'espace : on le crée avec le nom du compte, comme le fait « Choisir cette formule »
+    await db.batch([
+      db.prepare("INSERT INTO marques (owner_id, nom, plan_souhaite, created_at) VALUES (?, ?, ?, ?)").bind(user.id, String(user.nom || "").trim().slice(0, 100) || "Mon espace", plan, new Date().toISOString()),
+      db.prepare("UPDATE users SET type = 'commerce' WHERE id = ?").bind(user.id),
+    ]);
+    marque = await marqueDe(db, user.id);
+  }
   await db.prepare("UPDATE marques SET plan_souhaite = ? WHERE id = ?").bind(plan, marque.id).run();
   return json({ ok: true, url: await SAS.creerPaiement(env, user, marque, plan, url.origin, b.test === true) });
 }
