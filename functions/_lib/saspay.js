@@ -14,12 +14,12 @@ async function appel(env, chemin, opts = {}) {
 }
 
 // Crée la session de paiement SasPay et la demande correspondante ; renvoie l'adresse de la page de paiement.
-export async function creerPaiement(env, user, marque, plan, origin) {
+export async function creerPaiement(env, user, marque, plan, origin, test) {
   const db = await C.base(env), p = C.PLANS[plan];
   if (!p || !p.prix) C.refuse("Choisissez une formule.");
   if (!(await C.limiter(env, "sas:" + user.id, 20, 86400))) C.refuse("Trop de tentatives aujourd'hui. Contactez le service client.", 429);
   const r = await appel(env, "/checkout-sessions/", { method: "POST", body: JSON.stringify({
-    amount: p.prix.toFixed(2), currency: "USD", country: "CD", description: "Nexvia RDC – " + p.nom + " (30 jours)",
+    amount: (test && user.admin ? 1 : p.prix).toFixed(2), currency: "USD", country: "CD", description: "Nexvia RDC – " + p.nom + " (30 jours)",
     customer_email: user.email, customer_name: user.nom || "Client Nexvia", return_url: origin + "/commerce/?paiement=retour",
     metadata: { marque_id: marque.id, plan } }) });
   if (!r.ok || !r.d.id || !r.d.checkout_url) { console.error("saspay-create", r.status, JSON.stringify(r.d).slice(0, 300)); C.refuse("Le paiement n'a pas pu démarrer. Réessayez dans un instant.", 502); }
