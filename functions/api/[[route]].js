@@ -435,7 +435,7 @@ async function payerEnLigne({ request, env, url }) {
   const b = await lireJson(request);
   const plan = b.plan === "premium" ? "premium" : b.plan === "standard" ? "standard" : refuse("Choisissez une formule.");
   await db.prepare("UPDATE marques SET plan_souhaite = ? WHERE id = ?").bind(plan, marque.id).run();
-  return json({ ok: true, url: await SAS.creerPaiement(env, user, marque, plan, url.origin) });
+  return json({ ok: true, url: await SAS.creerPaiement(env, user, marque, plan, url.origin, b.test === true) });
 }
 // Appelée au retour de la page de paiement : revérifie chez SasPay et active l'abonnement s'il est payé.
 async function verifierPaiement({ request, env }) {
