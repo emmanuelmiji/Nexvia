@@ -8,7 +8,8 @@ export const REF_SAS = /^SAS-[A-Z0-9-]{8,60}$/;
 
 async function appel(env, chemin, opts = {}) {
   if (!env.SASPAY_KEY) C.refuse("Le paiement en ligne n'est pas encore activé. Contactez le service client.", 503);
-  const r = await fetch(base(env) + chemin, { ...opts, headers: { Authorization: "Bearer " + env.SASPAY_KEY, "Content-Type": "application/json" } });
+  let r; try { r = await fetch(base(env) + chemin, { ...opts, headers: { Authorization: "Bearer " + env.SASPAY_KEY, "Content-Type": "application/json" } }); }
+  catch (e) { return { ok: false, status: 0, d: { erreur: String(e && e.message || e) } }; }
   const t = await r.text(); let d = {}; try { d = JSON.parse(t); } catch {}
   return { ok: r.ok, status: r.status, d: (d && d.data) || d };
 }
@@ -22,7 +23,7 @@ export async function creerPaiement(env, user, marque, plan, origin, test) {
     amount: (test && user.admin ? 1 : p.prix).toFixed(2), currency: "USD", country: "CD", description: "Nexvia RDC – " + p.nom + " (30 jours)",
     customer_email: user.email, customer_name: user.nom || "Client Nexvia", return_url: origin + "/commerce/?paiement=retour",
     metadata: { marque_id: marque.id, plan } }) });
-  if (!r.ok || !r.d.id || !r.d.checkout_url) { console.error("saspay-create", r.status, JSON.stringify(r.d).slice(0, 300)); C.refuse("Le paiement n'a pas pu démarrer. Réessayez dans un instant.", 502); }
+  if (!r.ok || !r.d.id || !r.d.checkout_url) { console.error("saspay-create", r.status, JSON.stringify(r.d).slice(0, 300)); C.refuse("Le paiement n'a pas pu démarrer (SasPay " + r.status + " : " + JSON.stringify(r.d).slice(0, 160) + ").", 424); }
   const ref = "SAS-" + String(r.d.id).toUpperCase();
   await db.prepare("INSERT INTO demandes_paiement (marque_id, user_id, plan, ref, created_at) VALUES (?, ?, ?, ?, ?)").bind(marque.id, user.id, plan, ref, new Date().toISOString()).run();
   return r.d.checkout_url;
