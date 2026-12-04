@@ -3,6 +3,7 @@
 import * as C from "../_lib/core.js";
 import * as Mail from "../_lib/courriel.js";
 import * as WA from "../_lib/whatsapp.js";
+import * as SAS from "../_lib/saspay.js";
 const { json, refuse, texte, lireJson, PLANS } = C;
 
 export async function onRequest({ request, env }) {
@@ -64,6 +65,8 @@ const ROUTES = {
   "POST commerce/photo": ajouterPhoto,
   "POST commerce/photo/supprimer": supprimerPhoto,
   "POST commerce/paiement": demanderPaiement,
+  "POST commerce/payer": payerEnLigne,
+  "POST commerce/payer/verifier": verifierPaiement,
   "GET admin/file": fileAdmin,
   "POST admin/marque": adminMarque,
   "POST admin/adresse": adminAdresse,
@@ -423,6 +426,22 @@ async function demanderPaiement({ request, env }) {
   await C.rapprocher(env, false);
   const d = await db.prepare("SELECT statut, motif FROM demandes_paiement WHERE id = ?").bind(r.meta.last_row_id).first();
   return json({ ok: true, statut: d.statut });
+}
+
+// Paiement SasPay : crée la session de paiement (mobile money) et renvoie l'adresse de la page de paiement.
+async function payerEnLigne({ request, env, url }) {
+  const user = await exigerUser(request, env), db = await C.base(env), marque = await marqueDe(db, user.id);
+  if (!marque) refuse("Ajoutez d'abord votre adresse.", 409);
+  const b = await lireJson(request);
+  const plan = b.plan === "premium" ? "premium" : b.plan === "standard" ? "standard" : refuse("Choisissez une formule.");
+  await db.prepare("UPDATE marques SET plan_souhaite = ? WHERE id = ?").bind(plan, marque.id).run();
+  return json({ ok: true, url: await SAS.creerPaiement(env, user, marque, plan, url.origin) });
+}
+// Appelée au retour de la page de paiement : revérifie chez SasPay et active l'abonnement s'il est payé.
+async function verifierPaiement({ request, env }) {
+  const user = await exigerUser(request, env), db = await C.base(env), marque = await marqueDe(db, user.id);
+  if (!marque) return json({ ok: true, activees: 0 });
+  return json({ ok: true, activees: await SAS.verifier(env, marque.id) });
 }
 
 // ---------- administration ----------
