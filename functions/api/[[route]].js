@@ -64,7 +64,6 @@ const ROUTES = {
   "POST commerce/adresse/supprimer": supprimerAdresse,
   "POST commerce/photo": ajouterPhoto,
   "POST commerce/photo/supprimer": supprimerPhoto,
-  "POST commerce/paiement": demanderPaiement,
   "POST commerce/payer": payerEnLigne,
   "POST commerce/payer/verifier": verifierPaiement,
   "GET admin/file": fileAdmin,
@@ -411,22 +410,6 @@ async function lirePhoto({ request, env }, id) {
 }
 
 // ---------- paiement : le commerce saisit sa référence ----------
-async function demanderPaiement({ request, env }) {
-  const user = await exigerUser(request, env), db = await C.base(env), marque = await marqueDe(db, user.id);
-  if (!marque) refuse("Ajoutez d'abord votre adresse.", 409);
-  const b = await lireJson(request);
-  const plan = b.plan === "premium" ? "premium" : b.plan === "standard" ? "standard" : refuse("Choisissez une formule.");
-  const ref = C.normaliserRef(b.ref);
-  if (!C.REF_VALIDE.test(ref)) refuse("Référence invalide. Elle ressemble à ZOLA-QR-123456 : vous la trouverez à la fin du paiement et dans l'e-mail envoyé par Zola (pensez à vérifier les spams).");
-  if (!(await C.limiter(env, "pay:" + user.id, 20, 86400))) refuse("Trop de tentatives aujourd'hui. Contactez le service client.", 429);
-  const enCours = (await db.prepare("SELECT COUNT(*) AS n FROM demandes_paiement WHERE marque_id = ? AND statut IN ('en_attente','a_verifier')").bind(marque.id).first()).n;
-  if (enCours >= 3) refuse("Vous avez déjà plusieurs paiements en cours de vérification. Contactez le service client.", 429);
-  if (await db.prepare("SELECT id FROM demandes_paiement WHERE ref = ?").bind(ref).first()) refuse("Cette référence a déjà été utilisée.", 409);
-  const r = await db.prepare("INSERT INTO demandes_paiement (marque_id, user_id, plan, ref, created_at) VALUES (?, ?, ?, ?, ?)").bind(marque.id, user.id, plan, ref, new Date().toISOString()).run();
-  await C.rapprocher(env, false);
-  const d = await db.prepare("SELECT statut, motif FROM demandes_paiement WHERE id = ?").bind(r.meta.last_row_id).first();
-  return json({ ok: true, statut: d.statut });
-}
 
 // Paiement SasPay : crée la session de paiement (mobile money) et renvoie l'adresse de la page de paiement.
 async function payerEnLigne({ request, env, url }) {
