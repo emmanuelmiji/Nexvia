@@ -71,7 +71,6 @@ const ROUTES = {
   "POST admin/adresse": adminAdresse,
   "POST admin/activer": adminActiver,
   "POST admin/rejeter": adminRejeter,
-  "POST admin/import": adminImport,
   "POST admin/motdepasse": adminMotDePasse,
   "GET public/commerces": publicCommerces,
   "GET admin/wa": waListe,
@@ -493,11 +492,6 @@ async function adminRejeter({ request, env }) {
   const r = await db.prepare("UPDATE demandes_paiement SET statut = 'rejetee', motif = ?, traite_at = ? WHERE id = ? AND statut IN ('en_attente','a_verifier')").bind(texte(b.note, 300) || "Rejetée", new Date().toISOString(), ent(b.demande_id)).run();
   if (!r.meta.changes) refuse("Demande introuvable ou déjà traitée.", 404);
   return json({ ok: true });
-}
-async function adminImport({ request, env }) {
-  const admin = await exigerAdmin(request, env);
-  const b = await lireJson(request, 2200000);
-  return json({ ok: true, ...(await C.importerEtRapprocher(env, b.csv, admin.id)) });
 }
 // --- sanctions : bannissement (définitif ou pour une durée), suppression, réclamations ---
 const JOURNAL = (db, u, action, motif, jusqua, par) => db.prepare("INSERT INTO sanctions (user_id, email, nom, action, motif, jusqua, par, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(u.id, u.email, u.nom || "", action, motif || "", jusqua || null, par, new Date().toISOString());
