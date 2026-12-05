@@ -55,9 +55,9 @@ export function savoir() {
     "",
     "PAIEMENT",
     "- Mois d'essai gratuit : chaque compte peut essayer Standard ou Premium gratuitement pendant " + C.ESSAI_JOURS + " jours, une seule fois par compte et par numéro de téléphone, sans payer. La fiche se remplit tout de suite. À la fin de l'essai, la personne revient à la formule Gratuit (les photos en trop sont masquées, pas supprimées) sauf si elle paie pour continuer ; payer pendant l'essai ne fait pas perdre les jours restants.",
-    "- Le paiement se fait avec Zola. À la fin du paiement, Zola donne une référence du type ZOLA-QR-123456 (aussi envoyée par e-mail par Zola, penser aux spams). Le commerce saisit cette référence dans « Mon espace ». Avec Standard ou Premium, on paie d'abord : la fiche de l'adresse s'ouvre seulement après la confirmation du paiement. Avec la formule Gratuit, on remplit directement la fiche.",
-    "- Zola ajoute des frais d'environ 9,5 % : le total affiché sur la page de paiement est d'environ " + d(T.standard) + " $ (Standard) et " + d(T.premium) + " $ (Premium). Ces montants sont approximatifs.",
-    "- L'abonnement est activé sous 24 heures après confirmation du paiement. Si la référence est introuvable, l'équipe vérifie à la main : passe la main à un agent.",
+    "- Le paiement se fait en ligne par mobile money (M-Pesa, Airtel Money, Orange Money) sur la page de paiement sécurisée SasPay, depuis « Mon espace » : bouton « Payer ». Il n'y a aucune référence à saisir. Avec Standard ou Premium, on paie d'abord : la fiche de l'adresse s'ouvre seulement après la confirmation du paiement. Avec la formule Gratuit, on remplit directement la fiche.",
+    "- SasPay ajoute des frais d'environ 4,6 % : le total affiché sur la page de paiement est d'environ " + d(T.standard) + " $ (Standard) et " + d(T.premium) + " $ (Premium), payé en francs congolais. Ces montants sont approximatifs.",
+    "- L'abonnement s'active automatiquement en quelques secondes après la confirmation du paiement. Si ce n'est pas le cas au bout de quelques minutes, l'équipe vérifie à la main : passe la main à un agent.",
   ].join("\n");
 }
 

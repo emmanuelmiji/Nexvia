@@ -6,8 +6,8 @@ export const PLANS = {
   standard: { nom: "Standard", prix: 3.30, adresses: 2, photos: 4,  menu: 2,    menu_photos: 2,  horaires: true,  badge: true,  whatsapp: true,  haut: false, stats: false },
   premium:  { nom: "Premium",  prix: 5.30, adresses: 6, photos: 8,  menu: 9999, menu_photos: 6,  horaires: true,  badge: true,  whatsapp: true,  haut: true,  stats: true },
 };
-// Totaux relevés sur la page de paiement Zola (frais ajoutés au client, environ 9,5 %). À confirmer avec Zola.
-export const TOTAL_AVEC_FRAIS = { standard: 3.61, premium: 5.80 };
+// Totaux approximatifs avec les frais SasPay (environ 4,6 %, ajoutés au client, mobile money RDC).
+export const TOTAL_AVEC_FRAIS = { standard: 3.45, premium: 5.55 };
 export const WHATSAPP = "243841385686";
 export const DUREE_JOURS = 30;
 // Mois d'essai gratuit : un seul par compte (et par numéro de téléphone), sur Standard ou Premium.
