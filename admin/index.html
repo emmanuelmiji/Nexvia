@@ -76,25 +76,10 @@
       h("div", { class: "q-h" }, h("div", {}, h("h3", {}, x.marque_nom), h("div", { class: "by" }, x.email + (x.user_tel ? " · " + x.user_tel : ""))), h("div", { class: "chips" }, h("span", { class: "badge or" }, nomPlan + " · " + dollars(PRIX[x.plan])))),
       h("dl", { class: "meta" }, ligneMeta("paiement", "Référence", h("span", { class: "code" }, x.ref)), ligneMeta("horloge", "Demande du", date(x.created_at)), x.motif ? ligneMeta("alerte", "Motif", x.motif) : null),
       h("div", { class: "q-f" },
-        bouton("teal small", "ok", "Activer à la main", ev => { const bt = ev.currentTarget; dialogue({ titre: "Activer l'abonnement " + nomPlan + " ?", texte: "Pour « " + x.marque_nom + " ». Vérifiez d'abord que le paiement est bien arrivé dans Zola.", bouton: "Activer l'abonnement" }).then(v => { if (v) agir(bt, () => api("POST", "admin/activer", { demande_id: x.id }), "Abonnement activé."); }); }),
+        bouton("teal small", "ok", "Activer à la main", ev => { const bt = ev.currentTarget; dialogue({ titre: "Activer l'abonnement " + nomPlan + " ?", texte: "Pour « " + x.marque_nom + " ». Vérifiez d'abord que le paiement est bien arrivé dans SasPay (Transactions).", bouton: "Activer l'abonnement" }).then(v => { if (v) agir(bt, () => api("POST", "admin/activer", { demande_id: x.id }), "Abonnement activé."); }); }),
         h("a", { class: "btn wa small", href: wa(msg, num.length >= 9 ? num : undefined), target: "_blank", rel: "noopener" }, ic("envoi", "sm"), "Écrire au commerce"),
         h("span", { class: "sp" }),
-        bouton("danger small", null, "Rejeter", ev => { const bt = ev.currentTarget; dialogue({ titre: "Rejeter cette demande ?", texte: "Le motif est enregistré dans le dossier.", bouton: "Rejeter", style: "dg", champ: { label: "Motif du rejet", defaut: "Paiement introuvable chez Zola", requis: true } }).then(n => { if (n !== null) agir(bt, () => api("POST", "admin/rejeter", { demande_id: x.id, note: n }), "Demande rejetée."); }); })));
-  }
-  function importBloc() {
-    const f = h("input", { type: "file", accept: ".csv,text/csv,text/plain", style: "display:none" }), res = h("div", {}), nomF = h("span", { class: "muted", style: "margin:0" }, "Aucun fichier choisi");
-    f.onchange = () => { nomF.textContent = f.files[0] ? f.files[0].name : "Aucun fichier choisi"; };
-    return panneau("Importer l'historique Zola", 0, h("div", { class: "pb" },
-      h("p", { class: "sub" }, "Dans Zola : Historique, puis Export CSV. Déposez le fichier ici : les paiements confirmés sont rapprochés des références saisies par les commerces, et les abonnements s'activent tout seuls."),
-      h("div", { class: "file" }, ic("fichier"), h("button", { class: "btn alt small", type: "button", onclick: () => f.click() }, "Choisir le fichier CSV"), nomF, f),
-      bouton("gold", "ok", "Importer et rapprocher", async ev => {
-        const fi = f.files[0]; if (!fi) return toast("Choisissez d'abord le fichier CSV.", true);
-        const btn = ev.currentTarget; btn.disabled = true; vider(res);
-        try { const r = await api("POST", "admin/import", { csv: await fi.text() }); bilan = r; toast(r.activees + " abonnement(s) activé(s)."); await charger(); }
-        catch (e) { res.append(h("div", { class: "alerte bad" }, e.message)); btn.disabled = false; }
-      }), res,
-      bilan ? h("div", { class: "alerte ok" }, "Dernier import : " + bilan.lignes + " lignes lues, " + bilan.paiements + " paiements, " + bilan.reversements + " reversements. ", h("b", {}, bilan.activees + " abonnement(s) activé(s)"), ", " + bilan.a_verifier + " à vérifier.") : null,
-      d.imports.length ? h("p", { class: "muted" }, "Imports précédents : " + d.imports.map(i => date(i.ts) + " (" + i.activees + " activé(s))").join(" · ")) : h("p", { class: "muted" }, "Aucun import pour l'instant.")));
+        bouton("danger small", null, "Rejeter", ev => { const bt = ev.currentTarget; dialogue({ titre: "Rejeter cette demande ?", texte: "Le motif est enregistré dans le dossier.", bouton: "Rejeter", style: "dg", champ: { label: "Motif du rejet", defaut: "Paiement introuvable chez SasPay", requis: true } }).then(n => { if (n !== null) agir(bt, () => api("POST", "admin/rejeter", { demande_id: x.id, note: n }), "Demande rejetée."); }); })));
   }
   const tableAttente = () => panneau("En attente de l'import", d.en_attente.length, h("div", { class: "scroll" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", {}, "Commerce"), h("th", {}, "Formule"), h("th", {}, "Référence"), h("th", {}, "Imports"))),
     h("tbody", {}, d.en_attente.map(x => h("tr", {}, h("td", {}, x.marque_nom), h("td", {}, NOM[x.plan]), h("td", {}, h("span", { class: "code" }, x.ref)), h("td", {}, x.tentatives + "/2")))))));
@@ -215,7 +200,7 @@
       h("button", { class: "btn alt small", disabled: !etat, onclick: async ev => { const b = ev.currentTarget; b.disabled = true; try { const r = await api("POST", "admin/test-mail", {}); toast("E-mail de test envoyé à " + r.envoye_a + " (regardez aussi les spams)."); } catch (er) { toast(er.message, true); } b.disabled = false; } }, ic("mail", "sm"), "M'envoyer un e-mail de test")));
   }
   const raccourcis = () => panneau("Raccourcis", 0, h("div", { class: "pb" }, h("div", { class: "row" },
-    h("a", { class: "btn alt small", href: NX.CFG.ZOLA_LIEN, target: "_blank", rel: "noopener" }, ic("ext", "sm"), "Page de paiement Zola"), h("a", { class: "btn alt small", href: "/", target: "_blank" }, ic("ext", "sm"), "L'application"), h("a", { class: "btn alt small", href: "/tarifs/", target: "_blank" }, ic("ext", "sm"), "Les tarifs"), h("a", { class: "btn wa small", href: wa("Bonjour"), target: "_blank", rel: "noopener" }, ic("envoi", "sm"), "WhatsApp Nexvia"))));
+    h("a", { class: "btn alt small", href: NX.CFG.SASPAY_LIEN, target: "_blank", rel: "noopener" }, ic("ext", "sm"), "Tableau SasPay"), h("a", { class: "btn alt small", href: "/", target: "_blank" }, ic("ext", "sm"), "L'application"), h("a", { class: "btn alt small", href: "/tarifs/", target: "_blank" }, ic("ext", "sm"), "Les tarifs"), h("a", { class: "btn wa small", href: wa("Bonjour"), target: "_blank", rel: "noopener" }, ic("envoi", "sm"), "WhatsApp Nexvia"))));
 
   // ---------- accueil ----------
   function accueil(s, nPay, nVal) {
@@ -232,7 +217,7 @@
           h("ul", { class: "todo" },
             ligne("marque", "Commerces à valider", "Nouvelles marques en attente de vérification", d.marques.length, "validations", true),
             ligne("lieu", "Adresses à valider", "Fiches, photos et numéros à contrôler", d.adresses.length, "validations", true),
-            ligne("paiement", "Paiements à vérifier", "Références introuvables dans Zola", nPay, "paiements", true),
+            ligne("paiement", "Paiements à vérifier", "Paiements à contrôler à la main", nPay, "paiements", true),
             ligne("msg", "Messages WhatsApp", "Conversations passées à un agent", d.wa_a_traiter || 0, "messages", true),
             ligne("comptes", "Réclamations de comptes", "Personnes bannies qui contestent", s.reclamations || 0, "comptes", true))),
         h("div", {}, robotEtat(), mailEtat(), raccourcis()))
@@ -311,7 +296,7 @@
 
   // ---------- page ----------
   const NAV = [["accueil", "Accueil", "accueil", "Vue d'ensemble"], ["validations", "Validations", "valider"], ["paiements", "Paiements", "paiement"], ["messages", "Messages", "msg"], ["comptes", "Comptes", "comptes"], ["recup", "Récupération", "cle"], ["outils", "Outils", "outils"]];
-  const TITRES = { accueil: ["Tableau de bord", null], validations: ["Validations", "Commerces et adresses en attente d'un contrôle avant publication."], messages: ["Messages WhatsApp", "Conversations que le robot a passées à un agent."], paiements: ["Paiements", "Rapprochez les paiements Zola avec les abonnements demandés."], comptes: ["Comptes", "Rechercher, bannir ou supprimer un compte, et traiter les réclamations."], recup: ["Récupération de compte", "Aider une personne qui a perdu l'accès à son compte."], outils: ["Outils", "État du système et raccourcis utiles."] };
+  const TITRES = { accueil: ["Tableau de bord", null], validations: ["Validations", "Commerces et adresses en attente d'un contrôle avant publication."], messages: ["Messages WhatsApp", "Conversations que le robot a passées à un agent."], paiements: ["Paiements", "Paiements SasPay en attente ou à contrôler à la main."], comptes: ["Comptes", "Rechercher, bannir ou supprimer un compte, et traiter les réclamations."], recup: ["Récupération de compte", "Aider une personne qui a perdu l'accès à son compte."], outils: ["Outils", "État du système et raccourcis utiles."] };
   function rendre() {
     const keep = window.scrollY;
     vider(app);
@@ -335,7 +320,7 @@
         h("div", {}, h("h2", { style: "font-size:15px;margin:0 0 10px;display:flex;gap:8px;align-items:center" }, "Commerces à valider", d.marques.length ? h("span", { class: "cnt" }, d.marques.length) : null), ...(d.marques.length ? d.marques.map(carteMarque) : [vide("Aucun commerce à valider.")])),
         h("div", {}, h("h2", { style: "font-size:15px;margin:0 0 10px;display:flex;gap:8px;align-items:center" }, "Adresses à valider", d.adresses.length ? h("span", { class: "cnt" }, d.adresses.length) : null), ...(d.adresses.length ? d.adresses.map(carteAdresse) : [vide("Aucune adresse à valider.")]))));
     } else if (onglet === "paiements") {
-      page.append(h("div", { class: "grid2" }, h("div", {}, importBloc()),
+      page.append(h("div", { class: "grid2" }, h("div", {}),
         h("div", {}, h("h2", { style: "font-size:15px;margin:0 0 10px;display:flex;gap:8px;align-items:center" }, "Paiements à vérifier", d.a_verifier.length ? h("span", { class: "cnt r" }, d.a_verifier.length) : null), ...(d.a_verifier.length ? d.a_verifier.map(ligneVerif) : [vide("Rien à vérifier.")]),
           h("div", { style: "height:14px" }), d.en_attente.length ? tableAttente() : panneau("En attente de l'import", 0, h("div", { class: "pb" }, vide("Aucun paiement en attente."))))));
     } else if (onglet === "comptes") page.append(comptesBloc());
