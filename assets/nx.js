@@ -2,7 +2,7 @@
 // Tout contenu venant du serveur est inséré avec textContent (jamais innerHTML) : pas de faille d'injection.
 window.NX = (function () {
   const CFG = {
-    ZOLA_LIEN: "https://zolamoneytrans.com/smart_pay.html?to=nEDXgnNkGQRmXSGvrK9hgbEqPGp2", // lien de paiement du marchand
+    SASPAY_LIEN: "https://app.saspay.me/dashboard", // tableau de bord SasPay (administrateur)
     WHATSAPP: "243841385686",
   };
   async function api(methode, chemin, corps) {
