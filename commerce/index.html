@@ -371,7 +371,8 @@
         h("p", {}, h("button", { class: "btn gold", onclick: ev => action(ev.currentTarget, () => api("POST", "commerce/essai", { plan: cle })).then(() => {}, () => {}) }, "Commencer mon essai gratuit"))) : null,
       h("ol", { class: "liste-etapes" },
         h("li", {}, h("h3", {}, "Payez par mobile money"), h("p", { class: "muted" }, dollars(p.prix) + " par mois (≈ " + dollars(etat.total_avec_frais[cle]) + " avec les frais). M-Pesa, Airtel Money ou Orange Money : votre abonnement s'active tout seul après le paiement."),
-          h("p", {}, h("button", { class: "btn gold small", onclick: ev => payer(cle, ev.currentTarget) }, new URLSearchParams(location.search).has("test") && etat.utilisateur && etat.utilisateur.admin ? "Payer 1 $ (test)" : "Payer " + dollars(p.prix)))),
+          h("p", {}, h("button", { class: "btn gold small", onclick: ev => payer(cle, ev.currentTarget) }, new URLSearchParams(location.search).has("test") && etat.utilisateur && etat.utilisateur.admin ? "Payer 1 $ (test)" : "Payer " + dollars(p.prix))),
+            h("p", { class: "muted" }, "Un souci avec le paiement ? ", h("a", { href: wa("Bonjour Nexvia RDC, j'ai un souci avec mon paiement (" + etat.marque.nom + ", formule " + p.nom + ")."), target: "_blank", rel: "noopener" }, "Écrivez-nous sur WhatsApp"), ".")),
         h("li", {}, h("h3", {}, "Remplissez votre fiche"), h("p", { class: "muted" }, "Elle s'ouvre automatiquement quand votre paiement est confirmé."))),
       historique(),
       h("p", {}, h("button", { class: "btn alt small", onclick: () => charger() }, "Actualiser"), " ", h("a", { href: "#", onclick: ev => { ev.preventDefault(); vue = "choix"; rendre(); } }, "← Changer de formule")));
