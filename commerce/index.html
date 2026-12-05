@@ -70,7 +70,7 @@
     }
     for (const d of etat.demandes) {
       const nomPlan = pl[d.plan].nom;
-      if (d.statut === "en_attente") out.push(h("div", { class: "alerte info" }, h("b", {}, "Merci !"), " Votre paiement (référence ", h("span", { class: "code" }, d.ref), ") est enregistré. Votre abonnement ", nomPlan, " sera vérifié et activé sous 24 heures."));
+      if (d.statut === "en_attente") out.push(h("div", { class: "alerte info" }, h("b", {}, "Paiement en cours de confirmation."), " Votre abonnement " + nomPlan + " s'active automatiquement dès que le paiement est validé. Si ce n'est pas le cas dans quelques minutes, actualisez la page."));
       if (d.statut === "a_verifier") {
         const msg = "Bonjour Nexvia RDC, j'ai acheté l'abonnement " + nomPlan + " (" + dollars(pl[d.plan].prix) + ") pour « " + m.nom + " », mais mon abonnement n'a pas été activé. Ma référence de paiement : " + d.ref + ". Pourriez-vous vérifier ?";
         out.push(h("div", { class: "alerte warn" }, h("b", {}, "Nous n'avons pas pu faire correspondre votre paiement."), " Référence ", h("span", { class: "code" }, d.ref), ". Contactez notre service client : le message est déjà écrit.", h("br", {}), h("a", { class: "btn wa", href: wa(msg), target: "_blank", rel: "noopener" }, "Contacter le service client sur WhatsApp")));
@@ -347,19 +347,6 @@
       h("p", { class: "muted" }, cle === "gratuit" ? "Sans paiement" : "≈ " + dollars(total) + " avec les frais de transaction"),
       essaiOk ? h("p", { class: "essai-ligne" }, "🎁 1er mois d'essai gratuit") : null,
       h("ul", {}, lignesPlan(p)), bouton);
-  }
-  function formPaiement(fixe) {
-    const s = fixe ? null : h("select", { id: "p_formule" }, ["standard", "premium"].map(k => h("option", { value: k, selected: formule === k }, etat.plans[k].nom + " – " + dollars(etat.plans[k].prix))));
-    const r = h("input", { id: "p_ref", placeholder: "ZOLA-QR-123456", autocomplete: "off", autocapitalize: "characters", maxlength: 60 });
-    const form = h("form", { class: fixe ? "" : "rubrique", novalidate: true, onsubmit: ev => { ev.preventDefault();
-      action(form.querySelector("button"), async () => { const d = await api("POST", "commerce/paiement", { plan: fixe || s.value, ref: r.value }); toast(d.statut === "active" ? "Votre abonnement est activé !" : "Merci ! Votre abonnement sera vérifié et activé sous 24 heures."); r.value = ""; }).then(() => {}, () => {});
-    } },
-      fixe ? null : [h("h3", {}, "J'ai payé : saisir ma référence"),
-        h("p", { class: "aide" }, "Sur la page de paiement, saisissez le prix de la formule en dollars ; les frais s'ajoutent automatiquement. Votre référence s'affiche à la fin du paiement et dans l'e-mail envoyé par Zola (pensez à vérifier vos spams)."),
-        h("label", { for: "p_formule" }, "Formule payée"), s],
-      h("label", { for: "p_ref" }, "Numéro de référence"), r,
-      h("p", {}, h("button", { class: "btn teal", type: "submit" }, "Valider mon paiement")));
-    return form;
   }
   function historique() {
     if (!etat.demandes.length) return null;
