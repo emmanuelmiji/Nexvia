@@ -223,6 +223,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
 <div id="toast" hidden></div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="/assets/suivi.js"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -662,12 +663,14 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
       routes = routes.slice(0, 3);
       sel = 0;
       $msg.textContent = (mode === "foot" ? "À pied" : "En voiture") + (routes[0]._hit ? ", trafic signalé sur ce trajet." : ", aucun trafic signalé.");
+      window.nxEvt && nxEvt("trajet_calcule", mode);
       draw(); list(); if (!navOn) fit(); prep(); ui();
       $("nav").classList.remove("rr");
       if (navOn) $("nbst").innerHTML = stepsHTML(stepsArr);
       setPH();
     } catch(e){
       if (my !== seq) return;
+      window.nxEvt && nxEvt("trajet_echec", String(e && e.message || e).slice(0, 100));
       routes = []; draw(); $alts.innerHTML = ""; $det.hidden = true; $go.hidden = true;
       $msg.textContent = "Impossible de calculer ce trajet. Tu peux l'ouvrir dans Google Maps.";
       $("nav").classList.remove("rr");
@@ -680,7 +683,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
     navigator.geolocation.getCurrentPosition(
       function(p){ acc = p.coords.accuracy || 0; setStart([p.coords.latitude, p.coords.longitude], "Ma position"); },
       function(err){
-        var c = err && err.code;
+        var c = err && err.code; window.nxEvt && nxEvt("gps_refuse", "code " + c);
         $msg.textContent = c === 1 ? "Localisation bloquée. Ouvre cette page dans Safari ou Chrome et autorise la localisation, ou touche la carte pour choisir ton départ." : c === 3 ? "La localisation met trop de temps. Réessaie, ou touche la carte pour choisir ton départ." : "Position introuvable. Touche la carte pour choisir ton départ.";
       },
       {enableHighAccuracy:true, timeout:20000, maximumAge:30000}
@@ -723,8 +726,8 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
       onPick(list[+b.getAttribute("data-k")]);
     }; });
   }
-  function pickDest(d){ setDestInfo(d); }
-  function pickDepart(d){ setStart([d.lat, d.lng], d.nom); }
+  function pickDest(d){ window.nxEvt && nxEvt("arrivee_choisie"); setDestInfo(d); }
+  function pickDepart(d){ window.nxEvt && nxEvt("depart_choisi"); setStart([d.lat, d.lng], d.nom); }
   $q.addEventListener("input", function(){ search($q, $sr, pickDest, false); });
   $q.addEventListener("focus", function(){ $q.select(); search($q, $sr, pickDest, false); });
   $qa.addEventListener("input", function(){ search($qa, $sa, pickDest, false); });
@@ -744,7 +747,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   $("rep").onclick = function(){ if (!start) { toast("Choisis d'abord ta position (touche la carte)"); return; } $("sheet").hidden = false; };
   $("sh-x").onclick = function(){ $("sheet").hidden = true; };
   Array.prototype.forEach.call(document.querySelectorAll("#sheet [data-t]"), function(b){ b.onclick = function(){ $("sheet").hidden = true; sendReport(b.getAttribute("data-t")); }; });
-  $go.onclick = startNav;
+  $go.onclick = function(){ window.nxEvt && nxEvt("navigation_demarree"); startNav(); };
   $("stop").onclick = stopNav;
   $("vx").onclick = function(){ voiceOn = !voiceOn; this.textContent = voiceOn ? "🔊" : "🔇"; if (!voiceOn) { try { speechSynthesis.cancel(); } catch(e) {} } };
   $("cmp").onclick = function(){ if (map) { headingUp = false; map.easeTo({bearing:0, pitch:navOn ? 30 : 0, duration:500}); } };
