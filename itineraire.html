@@ -34,9 +34,10 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .sri:hover,.sri:focus{background:var(--card2)}
 .sri .e{width:38px;height:38px;border-radius:11px;background:var(--card2);display:grid;place-items:center;font-size:19px;flex:none}
 .sri b{display:block;font-size:14px}
-#dep{position:relative;margin:0 0 10px}
-#qd{width:100%;box-sizing:border-box;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--tx);padding:0 12px;font-size:14px}
-#sd{max-height:34vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:6px;padding:4px}
+#dep,#arv{position:relative;margin:0 0 10px}
+#dep label,#arv label{display:block;font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin:0 0 4px 2px}
+#qd,#qa{width:100%;box-sizing:border-box;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--tx);padding:0 12px;font-size:14px}
+#sd,#sa{max-height:34vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:6px;padding:4px}
 .pc .wa{background:#25d366}
 .sri small{color:var(--mut);font-size:12px}
 .srh{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;padding:8px 10px 2px}
@@ -195,7 +196,8 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
     <a id="call" class="call" href="#" hidden aria-label="Appeler">📞</a>
   </div>
   <div class="fold">
-    <div id="dep"><input id="qd" type="search" placeholder="Départ : tape un lieu ou touche « Ma position »" autocomplete="off" aria-label="Choisir le départ"><div id="sd" hidden></div></div>
+    <div id="dep"><label for="qd">Départ</label><input id="qd" type="search" placeholder="Tape un lieu Nexvia ou choisis « Ma position »" autocomplete="off" aria-label="Choisir le départ"><div id="sd" hidden></div></div>
+    <div id="arv"><label for="qa">Arrivée</label><input id="qa" type="search" placeholder="Tu vas où ? Tape une adresse Nexvia" autocomplete="off" aria-label="Choisir l'arrivée"><div id="sa" hidden></div></div>
     <div class="modes">
       <button id="m-car" class="on" type="button">🚗 Voiture</button>
       <button id="m-foot" type="button">🚶 À pied</button>
@@ -342,7 +344,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
     if (map && ready) placeDest(cat);
     if (!noRoute) { routes = []; draw(); $alts.innerHTML = ""; route(); }
     else gmLink();
-    $q.value = d.nom || "";
+    $q.value = d.nom || ""; $qa.value = d.nom || "";
   }
   function placeDest(cat){
     if (!destMarker) {
@@ -692,7 +694,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   }
 
   /* ---------- Recherche ---------- */
-  var $q = $("q"), $sr = $("sr"), $qd = $("qd"), $sd = $("sd");
+  var $q = $("q"), $sr = $("sr"), $qd = $("qd"), $sd = $("sd"), $qa = $("qa"), $sa = $("sa");
   function resItem(o){ return '<button type="button" class="sri" data-k="' + o.k + '"><span class="e">' + esc(o.e) + '</span><span><b>' + esc(o.nom) + '</b><small>' + esc(o.sub) + '</small></span></button>'; }
   var shown = [];
   /* Recherche dans les lieux Nexvia. inp = champ, box = liste, onPick = action au choix, dep = champ de départ. */
@@ -725,11 +727,14 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   function pickDepart(d){ setStart([d.lat, d.lng], d.nom); }
   $q.addEventListener("input", function(){ search($q, $sr, pickDest, false); });
   $q.addEventListener("focus", function(){ $q.select(); search($q, $sr, pickDest, false); });
+  $qa.addEventListener("input", function(){ search($qa, $sa, pickDest, false); });
+  $qa.addEventListener("focus", function(){ $qa.select(); search($qa, $sa, pickDest, false); });
   $qd.addEventListener("input", function(){ search($qd, $sd, pickDepart, true); });
   $qd.addEventListener("focus", function(){ $qd.select(); search($qd, $sd, pickDepart, true); });
   document.addEventListener("click", function(e){
     if (!$sr.hidden && !$sr.contains(e.target) && e.target !== $q) $sr.hidden = true;
     if (!$sd.hidden && !$sd.contains(e.target) && e.target !== $qd) $sd.hidden = true;
+    if (!$sa.hidden && !$sa.contains(e.target) && e.target !== $qa) $sa.hidden = true;
   });
 
   /* ---------- Boutons ---------- */
