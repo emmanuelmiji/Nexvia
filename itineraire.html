@@ -34,6 +34,10 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .sri:hover,.sri:focus{background:var(--card2)}
 .sri .e{width:38px;height:38px;border-radius:11px;background:var(--card2);display:grid;place-items:center;font-size:19px;flex:none}
 .sri b{display:block;font-size:14px}
+#dep{position:relative;margin:0 0 10px}
+#qd{width:100%;box-sizing:border-box;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--tx);padding:0 12px;font-size:14px}
+#sd{max-height:34vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:6px;padding:4px}
+.pc .wa{background:#25d366}
 .sri small{color:var(--mut);font-size:12px}
 .srh{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;padding:8px 10px 2px}
 
@@ -187,9 +191,11 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   <div class="pc" id="pc">
     <div class="ph" id="ph">📍</div>
     <div class="t"><h1 id="dest">Où allez-vous ?</h1><p id="addr"></p><div id="chips"></div></div>
+    <a id="wa" class="call wa" href="#" hidden target="_blank" rel="noopener" aria-label="Écrire sur WhatsApp">💬</a>
     <a id="call" class="call" href="#" hidden aria-label="Appeler">📞</a>
   </div>
   <div class="fold">
+    <div id="dep"><input id="qd" type="search" placeholder="Départ : tape un lieu ou touche « Ma position »" autocomplete="off" aria-label="Choisir le départ"><div id="sd" hidden></div></div>
     <div class="modes">
       <button id="m-car" class="on" type="button">🚗 Voiture</button>
       <button id="m-foot" type="button">🚶 À pied</button>
@@ -200,7 +206,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   <p id="msg"></p>
   <button id="go" type="button" hidden>▶ Démarrer</button>
   <div class="foot fold"><button id="loc" class="mini" type="button">📍 Ma position</button><a id="gm" class="mini" target="_blank" rel="noopener" href="#">Ouvrir dans Google Maps ↗</a></div>
-  <p class="note fold">Temps estimés sans trafic en direct (seuls les signalements Nexvia sont pris en compte). Touche la carte pour choisir un autre départ.</p>
+  <p class="note fold">Temps estimés sans trafic en direct (seuls les signalements Nexvia sont pris en compte). Tape un lieu dans « Départ » ou touche la carte pour choisir un autre départ.</p>
 </div>
 
 <div id="nb" hidden>
@@ -306,6 +312,13 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   }
 
   /* ---------- Destination (carte d'information) ---------- */
+  /* Numéro mobile congolais (08x/09x) -> numéro WhatsApp (243...). Fixes ou autres formats : pas de bouton WhatsApp. */
+  function waNum(t){
+    var n = String(t || "").replace(/[^\d]/g, "");
+    if (/^243[89]\d{8}$/.test(n)) return n;
+    if (/^0[89]\d{8}$/.test(n)) return "243" + n.slice(1);
+    return "";
+  }
   function setDestInfo(d, noRoute){
     destInfo = d; dest = [d.lat, d.lng];
     var pl = d.place || findPlace(d.lat, d.lng, d.nom);
@@ -324,6 +337,8 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
     $("chips").innerHTML = ch;
     var tel = d.tel || (pl && pl.tel) || "";
     var $c = $("call"); if (tel) { $c.href = "tel:" + tel.replace(/[^\d+]/g, ""); $c.hidden = false; } else $c.hidden = true;
+    var waN = waNum((pl && pl.whatsapp) || d.whatsapp || tel), $w = $("wa");
+    if (waN) { $w.href = "https://wa.me/" + waN + "?text=" + encodeURIComponent("Bonjour, je vous contacte via Nexvia RDC."); $w.hidden = false; } else $w.hidden = true;
     if (map && ready) placeDest(cat);
     if (!noRoute) { routes = []; draw(); $alts.innerHTML = ""; route(); }
     else gmLink();
@@ -626,7 +641,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   async function route(){
     gmLink();
     if (!dest) { $msg.textContent = "Cherche un lieu en haut pour commencer."; return; }
-    if (!start) { $alts.innerHTML = ""; $det.hidden = true; $go.hidden = true; $msg.textContent = "Touche « Ma position » ou la carte pour choisir ton départ."; return; }
+    if (!start) { $alts.innerHTML = ""; $det.hidden = true; $go.hidden = true; $msg.textContent = "Choisis ton départ : tape un lieu Nexvia, touche « Ma position » ou la carte."; return; }
     var my = ++seq;
     if (!navOn) $msg.textContent = "Calcul des trajets…";
     var prof = mode === "foot" ? "routed-foot" : "routed-car";
@@ -656,12 +671,12 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
       $("nav").classList.remove("rr");
     }
   }
-  function setStart(ll){ start = ll; setMe(ll); route(); }
+  function setStart(ll, label){ start = ll; setMe(ll); $qd.value = label || "Point choisi sur la carte"; route(); }
   function locate(){
     if (!navigator.geolocation) { $msg.textContent = "Localisation indisponible. Touche la carte pour choisir ton départ."; return; }
     $msg.textContent = "Recherche de ta position…";
     navigator.geolocation.getCurrentPosition(
-      function(p){ acc = p.coords.accuracy || 0; setStart([p.coords.latitude, p.coords.longitude]); },
+      function(p){ acc = p.coords.accuracy || 0; setStart([p.coords.latitude, p.coords.longitude], "Ma position"); },
       function(err){
         var c = err && err.code;
         $msg.textContent = c === 1 ? "Localisation bloquée. Ouvre cette page dans Safari ou Chrome et autorise la localisation, ou touche la carte pour choisir ton départ." : c === 3 ? "La localisation met trop de temps. Réessaie, ou touche la carte pour choisir ton départ." : "Position introuvable. Touche la carte pour choisir ton départ.";
@@ -677,30 +692,45 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   }
 
   /* ---------- Recherche ---------- */
-  var $q = $("q"), $sr = $("sr");
+  var $q = $("q"), $sr = $("sr"), $qd = $("qd"), $sd = $("sd");
   function resItem(o){ return '<button type="button" class="sri" data-k="' + o.k + '"><span class="e">' + esc(o.e) + '</span><span><b>' + esc(o.nom) + '</b><small>' + esc(o.sub) + '</small></span></button>'; }
   var shown = [];
-  function search(){
-    var q = norm($q.value.trim()), html = "";
+  /* Recherche dans les lieux Nexvia. inp = champ, box = liste, onPick = action au choix, dep = champ de départ. */
+  function search(inp, box, onPick, dep){
+    var q = norm(inp.value.trim()), html = "";
     shown = [];
+    if (dep) html += '<button type="button" class="sri" data-me="1"><span class="e">📍</span><span><b>Ma position</b><small>Utiliser le GPS du téléphone</small></span></button>';
     if (!q) {
-      var rr = recents();
+      var rr = dep ? [] : recents();
       if (rr.length) { html += '<div class="srh">Récents</div>'; rr.forEach(function(x){ shown.push({lat:x.lat, lng:x.lng, nom:x.nom, adr:x.adr, cat:x.cat}); html += resItem({k:shown.length - 1, e:"🕘", nom:x.nom || "Lieu", sub:x.adr || ""}); }); }
     } else {
       var res = places.filter(function(l){ return norm(l.nom).indexOf(q) >= 0 || norm(l.type).indexOf(q) >= 0 || norm(l.adresse).indexOf(q) >= 0 || norm(l.cat).indexOf(q) >= 0; });
-      if (start) res.sort(function(a, b){ return hav(start, [a.lat, a.lng]) - hav(start, [b.lat, b.lng]); });
+      var ref = dep ? dest : start;
+      if (ref) res.sort(function(a, b){ return hav(ref, [a.lat, a.lng]) - hav(ref, [b.lat, b.lng]); });
       res.slice(0, 8).forEach(function(l){
         shown.push({lat:l.lat, lng:l.lng, nom:l.nom, adr:l.adresse, cat:l.cat, tel:l.tel, place:l});
-        html += resItem({k:shown.length - 1, e:l.emoji || EMO[l.cat] || "📍", nom:l.nom, sub:(l.type || CATL[l.cat] || "") + (l.adresse ? " · " + l.adresse : "") + (start ? " · " + fmtDist(hav(start, [l.lat, l.lng])) : "")});
+        html += resItem({k:shown.length - 1, e:l.emoji || EMO[l.cat] || "📍", nom:l.nom, sub:(l.type || CATL[l.cat] || "") + (l.adresse ? " · " + l.adresse : "") + (ref ? " · " + fmtDist(hav(ref, [l.lat, l.lng])) : "")});
       });
-      if (!res.length) html = '<div class="srh">Aucun lieu trouvé</div>';
+      if (!res.length) html += '<div class="srh">Aucun lieu trouvé</div>';
     }
-    $sr.innerHTML = html; $sr.hidden = !html;
-    Array.prototype.forEach.call($sr.querySelectorAll(".sri"), function(b){ b.onclick = function(){ var d = shown[+b.getAttribute("data-k")]; $sr.hidden = true; $q.blur(); setDestInfo(d); }; });
+    box.innerHTML = html; box.hidden = !html;
+    var list = shown.slice();
+    Array.prototype.forEach.call(box.querySelectorAll(".sri"), function(b){ b.onclick = function(){
+      box.hidden = true; inp.blur();
+      if (b.getAttribute("data-me")) { locate(); return; }
+      onPick(list[+b.getAttribute("data-k")]);
+    }; });
   }
-  $q.addEventListener("input", search);
-  $q.addEventListener("focus", function(){ $q.select(); search(); });
-  document.addEventListener("click", function(e){ if (!$sr.hidden && !$sr.contains(e.target) && e.target !== $q) $sr.hidden = true; });
+  function pickDest(d){ setDestInfo(d); }
+  function pickDepart(d){ setStart([d.lat, d.lng], d.nom); }
+  $q.addEventListener("input", function(){ search($q, $sr, pickDest, false); });
+  $q.addEventListener("focus", function(){ $q.select(); search($q, $sr, pickDest, false); });
+  $qd.addEventListener("input", function(){ search($qd, $sd, pickDepart, true); });
+  $qd.addEventListener("focus", function(){ $qd.select(); search($qd, $sd, pickDepart, true); });
+  document.addEventListener("click", function(e){
+    if (!$sr.hidden && !$sr.contains(e.target) && e.target !== $q) $sr.hidden = true;
+    if (!$sd.hidden && !$sd.contains(e.target) && e.target !== $qd) $sd.hidden = true;
+  });
 
   /* ---------- Boutons ---------- */
   $("loc").onclick = locate;
@@ -737,7 +767,7 @@ body.navOn #rc{bottom:calc(var(--nbh,120px) + 24px)}
   if (MT) {
     fetch("https://api.maptiler.com/maps/streets-v2/style.json?key=" + MT).then(function(r){ return r.json(); }).then(function(s){ rawStyle = s; init(); }).catch(function(){ init(); });
   } else init();
-  gmLink(); locate();
+  gmLink();
 })();
 </script>
 </body>
