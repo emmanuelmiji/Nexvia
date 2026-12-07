@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Suivi – Nexvia RDC</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f4f6fb;color:#0c1b3d}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0 2px} h2{font-size:16px;margin:22px 0 8px}
+p.s{color:#5d6a82;margin:0 0 12px;font-size:14px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:14px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e6eaf3;vertical-align:top} th{background:#eef2fb;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.b{display:inline-block;height:10px;background:#ce1021;border-radius:5px}
+.mut{color:#5d6a82;font-size:12px} a{color:#0c1b3d}
+</style>
+</head>
+<body><main>
+<p><a href="/admin/">← Administration</a></p>
+<h1>Suivi de l'appli</h1><p class="s">7 derniers jours. Aucune donnée personnelle : ni adresse IP, ni compte.</p>
+<div id="o">Chargement…</div>
+</main>
+<script>
+(async function(){
+  const o = document.getElementById("o"), esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let r; try { r = await (await fetch("/api/admin/suivi", {credentials:"same-origin"})).json(); } catch(e) { o.textContent = "Pas de connexion."; return; }
+  if (!r || !r.ok) { o.innerHTML = "Accès réservé à l'administrateur. <a href='/compte/'>Se connecter</a>"; return; }
+  const max = Math.max(1, ...r.evenements.map(e => e.n));
+  const ev = n => (r.evenements.find(e => e.nom === n) || {n:0, visiteurs:0});
+  const ouv = ev("ouverture");
+  let h = '<h2>Résumé</h2><table><tr><th>Ouvertures</th><th>Visiteurs</th><th>Erreurs</th><th>Chargements lents</th><th>Sorties en moins de 8 s</th></tr><tr><td>' + ouv.n + '</td><td>' + ouv.visiteurs + '</td><td>' + r.erreurs.reduce((a, e) => a + e.n, 0) + '</td><td>' + ev("chargement_lent").n + '</td><td>' + ev("sortie_rapide").n + '</td></tr></table>';
+  h += '<h2>Événements (où vont les gens)</h2><table><tr><th>Événement</th><th>Fois</th><th>Visiteurs</th><th></th></tr>' + r.evenements.map(e => '<tr><td>' + esc(e.nom) + '</td><td>' + e.n + '</td><td>' + e.visiteurs + '</td><td style="width:40%"><span class="b" style="width:' + Math.round(e.n / max * 100) + '%"></span></td></tr>').join("") + '</table>';
+  h += '<h2>Plantages et erreurs</h2>' + (r.erreurs.length ? '<table><tr><th>Erreur</th><th>Page</th><th>Téléphone</th><th>Fois</th><th>Dernière</th></tr>' + r.erreurs.map(e => '<tr><td>' + esc(e.nom) + '<div class="mut">' + esc(e.detail) + '</div></td><td>' + esc(e.page) + '</td><td>' + esc(e.appareil) + '</td><td>' + e.n + '</td><td class="mut">' + esc(String(e.dernier).replace("T", " ").slice(0, 16)) + '</td></tr>').join("") + '</table>' : '<p class="s">Aucune erreur enregistrée pour le moment.</p>');
+  h += '<h2>Par jour</h2><table><tr><th>Jour</th><th>Visiteurs</th><th>Erreurs</th></tr>' + r.jours.map(j => '<tr><td>' + esc(j.jour) + '</td><td>' + j.visiteurs + '</td><td>' + j.erreurs + '</td></tr>').join("") + '</table>';
+  o.innerHTML = h;
+})();
+</script>
+</body></html>
