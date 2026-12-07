@@ -13,12 +13,13 @@ p.s{color:#5d6a82;margin:0 0 12px;font-size:14px}
 table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:14px}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e6eaf3;vertical-align:top} th{background:#eef2fb;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
 .b{display:inline-block;height:10px;background:#ce1021;border-radius:5px}
+.bref{list-style:none;padding:0;margin:0}.bref li{background:#fff;border-radius:10px;padding:10px 12px;margin:0 0 6px;font-size:15px}
 .mut{color:#5d6a82;font-size:12px} a{color:#0c1b3d}
 </style>
 </head>
 <body><main>
 <p><a href="/admin/">← Administration</a></p>
-<h1>Suivi de l'appli</h1><p class="s">7 derniers jours. Aucune donnée personnelle : ni adresse IP, ni compte.</p>
+<h1>Suivi de l'appli</h1><p class="s">Ce qui se passe dans l'appli depuis 7 jours, expliqué simplement. Aucune donnée personnelle (ni IP, ni compte).</p>
 <div id="o">Chargement…</div>
 </main>
 <script>
@@ -26,13 +27,33 @@ th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e6eaf3;vertical-
   const o = document.getElementById("o"), esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   let r; try { r = await (await fetch("/api/admin/suivi", {credentials:"same-origin"})).json(); } catch(e) { o.textContent = "Pas de connexion."; return; }
   if (!r || !r.ok) { o.innerHTML = "Accès réservé à l'administrateur. <a href='/compte/'>Se connecter</a>"; return; }
-  const max = Math.max(1, ...r.evenements.map(e => e.n));
+  const NOMS = {
+    ouverture: ["📱", "Ont ouvert l'appli"],
+    sortie_rapide: ["🚪", "Sont partis en moins de 8 secondes (n'ont rien fait)"],
+    chargement_lent: ["🐢", "Ont attendu plus de 5 secondes que la page s'ouvre"],
+    depart_choisi: ["📍", "Ont choisi un point de départ"],
+    arrivee_choisie: ["🎯", "Ont choisi où aller"],
+    trajet_calcule: ["🗺️", "Ont reçu un trajet"],
+    trajet_echec: ["⚠️", "N'ont pas pu avoir de trajet (échec)"],
+    navigation_demarree: ["🧭", "Ont lancé le guidage"],
+    gps_refuse: ["🛰️", "GPS refusé ou qui ne marche pas"]
+  };
   const ev = n => (r.evenements.find(e => e.nom === n) || {n:0, visiteurs:0});
-  const ouv = ev("ouverture");
-  let h = '<h2>Résumé</h2><table><tr><th>Ouvertures</th><th>Visiteurs</th><th>Erreurs</th><th>Chargements lents</th><th>Sorties en moins de 8 s</th></tr><tr><td>' + ouv.n + '</td><td>' + ouv.visiteurs + '</td><td>' + r.erreurs.reduce((a, e) => a + e.n, 0) + '</td><td>' + ev("chargement_lent").n + '</td><td>' + ev("sortie_rapide").n + '</td></tr></table>';
-  h += '<h2>Événements (où vont les gens)</h2><table><tr><th>Événement</th><th>Fois</th><th>Visiteurs</th><th></th></tr>' + r.evenements.map(e => '<tr><td>' + esc(e.nom) + '</td><td>' + e.n + '</td><td>' + e.visiteurs + '</td><td style="width:40%"><span class="b" style="width:' + Math.round(e.n / max * 100) + '%"></span></td></tr>').join("") + '</table>';
-  h += '<h2>Plantages et erreurs</h2>' + (r.erreurs.length ? '<table><tr><th>Erreur</th><th>Page</th><th>Téléphone</th><th>Fois</th><th>Dernière</th></tr>' + r.erreurs.map(e => '<tr><td>' + esc(e.nom) + '<div class="mut">' + esc(e.detail) + '</div></td><td>' + esc(e.page) + '</td><td>' + esc(e.appareil) + '</td><td>' + e.n + '</td><td class="mut">' + esc(String(e.dernier).replace("T", " ").slice(0, 16)) + '</td></tr>').join("") + '</table>' : '<p class="s">Aucune erreur enregistrée pour le moment.</p>');
-  h += '<h2>Par jour</h2><table><tr><th>Jour</th><th>Visiteurs</th><th>Erreurs</th></tr>' + r.jours.map(j => '<tr><td>' + esc(j.jour) + '</td><td>' + j.visiteurs + '</td><td>' + j.erreurs + '</td></tr>').join("") + '</table>';
+  const nErr = r.erreurs.reduce((a, e) => a + e.n, 0);
+  const ouv = ev("ouverture"), vite = ev("sortie_rapide"), lent = ev("chargement_lent"), echec = ev("trajet_echec"), ok = ev("trajet_calcule");
+  const tauxVite = ouv.n ? Math.round(vite.n / ouv.n * 100) : 0;
+  const lignes = [];
+  lignes.push(["🟢", ouv.visiteurs + " personne(s) différente(s) ont ouvert l'appli (" + ouv.n + " ouvertures en tout)."]);
+  lignes.push([nErr ? "🔴" : "🟢", nErr ? nErr + " plantage(s) enregistré(s) : voir le tableau « Plantages » plus bas." : "Aucun plantage. Tout va bien."]);
+  lignes.push([tauxVite > 50 ? "🟠" : "🟢", tauxVite + " % des ouvertures se terminent en moins de 8 secondes." + (tauxVite > 50 ? " C'est beaucoup : les gens partent sans rien faire." : " C'est correct.")]);
+  lignes.push([lent.n ? "🟠" : "🟢", lent.n ? lent.n + " fois, la page a mis plus de 5 secondes à s'ouvrir (connexion lente ou site lent)." : "Aucune ouverture trop lente."]);
+  if (ok.n + echec.n) lignes.push([echec.n > ok.n * 0.2 ? "🟠" : "🟢", ok.n + " trajet(s) réussi(s), " + echec.n + " échec(s)."]);
+  let h = '<h2>En bref</h2><ul class="bref">' + lignes.map(l => '<li>' + l[0] + ' ' + esc(l[1]) + '</li>').join("") + '</ul>';
+  const evs = r.evenements.filter(e => NOMS[e.nom]);
+  const max = Math.max(1, ...evs.map(e => e.n));
+  h += '<h2>Ce que font les gens</h2><p class="s">Chaque ligne = une action. Plus la barre est longue, plus c\'est fréquent.</p><table><tr><th>Action</th><th>Fois</th><th>Personnes</th><th></th></tr>' + evs.map(e => '<tr><td>' + NOMS[e.nom][0] + ' ' + esc(NOMS[e.nom][1]) + '</td><td>' + e.n + '</td><td>' + e.visiteurs + '</td><td style="width:30%"><span class="b" style="width:' + Math.round(e.n / max * 100) + '%"></span></td></tr>').join("") + '</table>';
+  h += '<h2>Plantages</h2><p class="s">Un plantage = quelque chose qui a cassé dans l\'appli chez quelqu\'un. Si tu en vois, envoie-moi une capture de cette page et je corrige.</p>' + (r.erreurs.length ? '<table><tr><th>Ce qui a cassé</th><th>Sur quelle page</th><th>Téléphone</th><th>Combien de fois</th></tr>' + r.erreurs.map(e => '<tr><td>' + esc(e.nom) + '<div class="mut">' + esc(e.detail) + '</div></td><td>' + esc(e.page) + '</td><td>' + esc(e.appareil) + '</td><td>' + e.n + '</td></tr>').join("") + '</table>' : '<p>✅ Aucun plantage enregistré.</p>');
+  h += '<h2>Jour par jour</h2><table><tr><th>Jour</th><th>Personnes</th><th>Plantages</th></tr>' + r.jours.map(j => '<tr><td>' + esc(j.jour) + '</td><td>' + j.visiteurs + '</td><td>' + j.erreurs + '</td></tr>').join("") + '</table>';
   o.innerHTML = h;
 })();
 </script>
