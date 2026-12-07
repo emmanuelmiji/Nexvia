@@ -35,6 +35,9 @@
   /* Connexion en un geste : Google et Apple (boutons affichés seulement si le serveur les a activés). */
   function charger(src) { return new Promise((ok, ko) => { const x = document.createElement("script"); x.src = src; x.async = true; x.onload = ok; x.onerror = ko; document.head.append(x); }); }
   let cfg = {}; try { const c = await api("GET", "auth/config"); cfg = (c && c.social) || {}; } catch (e) {}
+  // Google refuse la connexion dans une appli qui affiche un site (WebView) et dans les navigateurs intégrés de Facebook/Instagram : on ne propose pas un bouton qui ne marcherait pas.
+  const UA = navigator.userAgent || "", coque = (/iPhone|iPad|iPod/.test(UA) && !/Safari\//.test(UA)) || /; wv\)|FBAN|FBAV|Instagram|Line\//.test(UA);
+  if (coque) cfg.google = null;
   let choixMail = !(cfg.google || cfg.apple);   // sans Google/Apple activés, on montre directement le formulaire e-mail
   function social() {
     const zone = h("div", { class: "social" }), msg = h("div", {});
