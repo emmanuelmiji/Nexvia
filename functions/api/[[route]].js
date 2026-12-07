@@ -3,6 +3,7 @@
 import * as C from "../_lib/core.js";
 import * as Mail from "../_lib/courriel.js";
 import * as WA from "../_lib/whatsapp.js";
+import * as Social from "../_lib/social.js";
 import * as SAS from "../_lib/saspay.js";
 const { json, refuse, texte, lireJson, PLANS } = C;
 
@@ -40,7 +41,11 @@ const ROUTES = {
   "POST auth/inscription": inscription,
   "POST auth/inscription/demande": inscription,
   "POST auth/inscription/confirmer": inscriptionConfirmer,
+  "POST suivi": suiviEnregistrer,
+  "GET admin/suivi": suiviLire,
   "POST auth/connexion": connexion,
+  "POST auth/social": connexionSociale,
+  "GET auth/config": async ({ env }) => json({ ok: true, social: Social.configSociale(env) }),
   "POST auth/connexion/confirmer": connexionConfirmer,
   "POST auth/code/renvoyer": codeRenvoyer,
   "POST auth/motdepasse": changerMotDePasse,
@@ -164,6 +169,63 @@ async function connexion({ request, env, ip }) {
   }
   const cookie = await C.ouvrirSession(env, u.id);
   u.admin = C.adminsDe(env).includes(email);
+  return json({ ok: true, utilisateur: pub(u) }, 200, { "set-cookie": cookie });
+}
+// ---------- suivi : plantages et événements (aucune donnée personnelle : ni IP, ni compte) ----------
+async function suiviTable(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS suivi (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, genre TEXT NOT NULL, nom TEXT NOT NULL, page TEXT, detail TEXT, appareil TEXT, sid TEXT)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_suivi_at ON suivi (genre, nom, at)").run();
+}
+const rogner = (v, n) => String(v == null ? "" : v).slice(0, n);
+function appareil(ua) {
+  ua = String(ua || "");
+  const os = /iPhone|iPad/.test(ua) ? "iOS " + ((ua.match(/OS (\d+)[_\d]*/) || [])[1] || "?") : /Android (\d+)/.test(ua) ? "Android " + ua.match(/Android (\d+)/)[1] : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : "Autre";
+  const nav = /FBAN|FBAV|Instagram/.test(ua) ? "navigateur Facebook/Instagram" : /; wv\)|WebView/.test(ua) ? "appli (WebView)" : /CriOS|Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "autre";
+  return os + " · " + nav;
+}
+async function suiviEnregistrer({ request, env, ip }) {
+  const b = await lireJson(request, 4000);
+  const genre = b.t === "erreur" ? "erreur" : "evt", nom = rogner(b.n, 120).trim();
+  if (!nom) return json({ ok: true });
+  if (!(await C.limiter(env, "suivi:" + ip, 120, 900))) return json({ ok: true });
+  const db = await C.base(env); await suiviTable(db);
+  await db.prepare("INSERT INTO suivi (at, genre, nom, page, detail, appareil, sid) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(new Date().toISOString(), genre, nom, rogner(b.p, 120), rogner(b.i, 400), appareil(request.headers.get("user-agent")), rogner(b.s, 24)).run();
+  return json({ ok: true });
+}
+async function suiviLire({ request, env }) {
+  await exigerAdmin(request, env);
+  const db = await C.base(env); await suiviTable(db);
+  const depuis = new Date(Date.now() - 7 * 86400000).toISOString();
+  const q = async (sql, ...a) => (await db.prepare(sql).bind(...a).all()).results || [];
+  const evenements = await q("SELECT nom, COUNT(*) AS n, COUNT(DISTINCT sid) AS visiteurs FROM suivi WHERE genre = 'evt' AND at >= ? GROUP BY nom ORDER BY n DESC LIMIT 40", depuis);
+  const erreurs = await q("SELECT nom, page, appareil, COUNT(*) AS n, MAX(at) AS dernier, MAX(detail) AS detail FROM suivi WHERE genre = 'erreur' AND at >= ? GROUP BY nom, page, appareil ORDER BY n DESC LIMIT 40", depuis);
+  const jours = await q("SELECT substr(at, 1, 10) AS jour, COUNT(DISTINCT sid) AS visiteurs, SUM(CASE WHEN genre = 'erreur' THEN 1 ELSE 0 END) AS erreurs FROM suivi WHERE at >= ? GROUP BY jour ORDER BY jour", depuis);
+  return json({ ok: true, depuis, evenements, erreurs, jours });
+}
+
+// Connexion en un geste avec Google ou Apple : le fournisseur a déjà vérifié l'adresse e-mail, donc pas de code à saisir.
+async function connexionSociale({ request, env, ip }) {
+  const b = await lireJson(request);
+  if (!(await C.limiter(env, "soc:" + ip, 30, 900))) refuse("Trop de tentatives. Réessayez plus tard.", 429);
+  let v; try { v = await Social.verifierJeton(env, String(b.fournisseur || ""), b.jeton); } catch (e) { refuse(e.message, 401); }
+  if (C.adminsDe(env).includes(v.email)) refuse("Le compte administrateur se connecte avec son mot de passe.", 403);
+  const db = await C.base(env);
+  let u = await db.prepare("SELECT * FROM users WHERE email = ?").bind(v.email).first();
+  if (!u) {
+    const type = b.type === "commerce" ? "commerce" : "utilisateur";
+    const nom = (texte(b.nom, 80) || v.nom || v.email.split("@")[0]).slice(0, 80);
+    const sel = C.nouveauSel(), hash = await C.hacherMdp(C.nouveauSel() + C.nouveauSel(), sel); // mot de passe aléatoire : jamais utilisé
+    let r;
+    for (let i = 0; ; i++) {
+      const ident = C.nouvelIdentifiant();
+      try { r = await db.prepare("INSERT INTO users (email, nom, tel, type, pass_hash, pass_salt, identifiant, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(v.email, nom, "", type, hash, sel, ident, new Date().toISOString()).run(); break; }
+      catch (e) { if (i >= 3 || !/identifiant/i.test(String(e && e.message))) throw e; }
+    }
+    u = await db.prepare("SELECT * FROM users WHERE id = ?").bind(r.meta.last_row_id).first();
+  }
+  await leverBans(db);
+  const ban = await infosBan(db, u.id); if (ban) return json({ ok: true, etape: "banni", ...ban });
+  const cookie = await C.ouvrirSession(env, u.id);
   return json({ ok: true, utilisateur: pub(u) }, 200, { "set-cookie": cookie });
 }
 async function connexionConfirmer({ request, env, ip }) {
