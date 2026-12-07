@@ -89,7 +89,9 @@ async function moi({ request, env }) {
   const u = await C.utilisateur(request, env);
   if (!u) return json({ ok: true, utilisateur: null });
   const m = await marqueDe(await C.base(env), u.id);
-  return json({ ok: true, utilisateur: { ...pub(u), commerce: m ? m.nom : null, commerce_statut: m ? m.statut : null, plan: m ? C.planEffectif(m) : null } });
+  // Un administrateur connecté n'est plus compté dans le suivi : on marque son appareil pour un an.
+  const extra = u.admin ? { "set-cookie": "nx_moi=1; Path=/; Max-Age=31536000; Secure; SameSite=Lax" } : {};
+  return json({ ok: true, utilisateur: { ...pub(u), commerce: m ? m.nom : null, commerce_statut: m ? m.statut : null, plan: m ? C.planEffectif(m) : null } }, 200, extra);
 }
 // --- vérification par e-mail : un code à 6 chiffres, valable 10 minutes, 5 essais, renvoi toutes les 60 s ---
 const VALIDITE = 600000, ESSAIS_MAX = 5, ATTENTE_RENVOI = 60000, ENVOIS_MAX = 5;
@@ -187,6 +189,7 @@ async function suiviEnregistrer({ request, env, ip }) {
   const b = await lireJson(request, 4000);
   const genre = b.t === "erreur" ? "erreur" : "evt", nom = rogner(b.n, 120).trim();
   if (!nom) return json({ ok: true });
+  if (/(^|;\s*)nx_moi=1/.test(request.headers.get("cookie") || "")) return json({ ok: true });   // appareil de l'administrateur : non compté
   if (!(await C.limiter(env, "suivi:" + ip, 120, 900))) return json({ ok: true });
   const db = await C.base(env); await suiviTable(db);
   await db.prepare("INSERT INTO suivi (at, genre, nom, page, detail, appareil, sid) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(new Date().toISOString(), genre, nom, rogner(b.p, 120), rogner(b.i, 400), appareil(request.headers.get("user-agent")), rogner(b.s, 24)).run();
