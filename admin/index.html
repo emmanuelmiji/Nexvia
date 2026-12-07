@@ -200,7 +200,7 @@
       h("button", { class: "btn alt small", disabled: !etat, onclick: async ev => { const b = ev.currentTarget; b.disabled = true; try { const r = await api("POST", "admin/test-mail", {}); toast("E-mail de test envoyé à " + r.envoye_a + " (regardez aussi les spams)."); } catch (er) { toast(er.message, true); } b.disabled = false; } }, ic("mail", "sm"), "M'envoyer un e-mail de test")));
   }
   const raccourcis = () => panneau("Raccourcis", 0, h("div", { class: "pb" }, h("div", { class: "row" },
-    h("a", { class: "btn alt small", href: NX.CFG.SASPAY_LIEN, target: "_blank", rel: "noopener" }, ic("ext", "sm"), "Tableau SasPay"), h("a", { class: "btn alt small", href: "/", target: "_blank" }, ic("ext", "sm"), "L'application"), h("a", { class: "btn alt small", href: "/tarifs/", target: "_blank" }, ic("ext", "sm"), "Les tarifs"), h("a", { class: "btn wa small", href: wa("Bonjour"), target: "_blank", rel: "noopener" }, ic("envoi", "sm"), "WhatsApp Nexvia"))));
+    h("a", { class: "btn alt small", href: NX.CFG.SASPAY_LIEN, target: "_blank", rel: "noopener" }, ic("ext", "sm"), "Tableau SasPay"), h("a", { class: "btn alt small", href: "/admin/suivi.html" }, ic("ext", "sm"), "Suivi de l'appli"), h("a", { class: "btn alt small", href: "/", target: "_blank" }, ic("ext", "sm"), "L'application"), h("a", { class: "btn alt small", href: "/tarifs/", target: "_blank" }, ic("ext", "sm"), "Les tarifs"), h("a", { class: "btn wa small", href: wa("Bonjour"), target: "_blank", rel: "noopener" }, ic("envoi", "sm"), "WhatsApp Nexvia"))));
 
   // ---------- accueil ----------
   function accueil(s, nPay, nVal) {
@@ -308,7 +308,7 @@
       h("div", { class: "grp" }, "Travail"), ...NAV.slice(0, 4).map(([k, l, i]) => h("button", { class: "nv" + (onglet === k ? " on" : ""), onclick: () => aller(k) }, ic(i), l, nombres[k] && nombres[k][0] ? h("span", { class: "n " + nombres[k][1] }, nombres[k][0]) : null)),
       h("div", { class: "grp" }, "Communauté"), ...NAV.slice(4, 6).map(([k, l, i]) => h("button", { class: "nv" + (onglet === k ? " on" : ""), onclick: () => aller(k) }, ic(i), l, nombres[k] && nombres[k][0] ? h("span", { class: "n " + nombres[k][1] }, nombres[k][0]) : null)),
       h("div", { class: "grp" }, "Système"), h("button", { class: "nv" + (onglet === "outils" ? " on" : ""), onclick: () => aller("outils") }, ic("outils"), "Outils"),
-      h("div", { class: "foot" }, h("a", { href: "/" }, ic("ext", "sm"), "Ouvrir l'application"), h("a", { href: "/compte/" }, ic("comptes", "sm"), "Mon compte")));
+      h("div", { class: "foot" }, h("a", { href: "/admin/suivi.html" }, ic("outils", "sm"), "Suivi de l'appli"), h("a", { href: "/" }, ic("ext", "sm"), "Ouvrir l'application"), h("a", { href: "/compte/" }, ic("comptes", "sm"), "Mon compte")));
     const dock = h("nav", { class: "dock", "aria-label": "Sections" }, NAV.map(([k, l, i]) => h("button", { class: onglet === k ? "on" : "", onclick: () => aller(k), "aria-label": l }, ic(i), ({ "Récupération": "Récup.", Validations: "Valid.", Paiements: "Paie.", Messages: "Msg." })[l] || l, nombres[k] && nombres[k][0] ? h("span", { class: "n" }, nombres[k][0]) : null)));
     const [titre, sous] = TITRES[onglet];
     const jour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
