@@ -13,6 +13,7 @@
 <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">Mon compte Nexvia RDC – inscrire mon commerce à Kinshasa</h1>
 <div id="app"></div>
 <script src="/assets/nx.js"></script>
+<script src="/assets/suivi.js"></script>
 <script>
 (async function () {
   const { h, api, entete, moi, vider, couronne, drapeau } = NX, app = document.getElementById("app");
@@ -30,6 +31,45 @@
     h("a", { class: "logo", href: "/" }, h("span", { class: "pin" }, pin()), h("span", {}, "Nexvia ", h("b", {}, "RDC"))),
     h("div", { class: "mbote" }, drapeau(24), "Mbote !"),
     h("h1", {}, titre), h("p", {}, sous)), h("div", { class: "auth-bande" }));
+
+  /* Connexion en un geste : Google et Apple (boutons affichés seulement si le serveur les a activés). */
+  function charger(src) { return new Promise((ok, ko) => { const x = document.createElement("script"); x.src = src; x.async = true; x.onload = ok; x.onerror = ko; document.head.append(x); }); }
+  function social() {
+    const zone = h("div", { class: "social" }), msg = h("div", {});
+    const entrer = async (fournisseur, jeton, nom) => {
+      vider(msg);
+      try {
+        const r = await api("POST", "auth/social", { fournisseur, jeton, nom, type });
+        if (r.etape === "banni") { ban = { ...r, email: "", mdp: "" }; rendre(); return; }
+        aller(r.utilisateur);
+      } catch (e) { msg.append(h("div", { class: "alerte bad" }, e.message)); }
+    };
+    api("GET", "auth/config").then(async c => {
+      const cfg = (c && c.social) || {};
+      if (!cfg.google && !cfg.apple) return;
+      if (cfg.google) {
+        const g = h("div", { style: "display:flex;justify-content:center;margin:0 0 10px" });
+        zone.append(g);
+        try {
+          await charger("https://accounts.google.com/gsi/client");
+          google.accounts.id.initialize({ client_id: cfg.google, callback: r => entrer("google", r.credential), ux_mode: "popup" });
+          google.accounts.id.renderButton(g, { theme: "outline", size: "large", text: "continue_with", shape: "pill", width: 280, locale: "fr" });
+        } catch (e) { g.remove(); }
+      }
+      if (cfg.apple) {
+        try {
+          await charger("https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/fr_FR/appleid.auth.js");
+          AppleID.auth.init({ clientId: cfg.apple, scope: "name email", redirectURI: location.origin + "/compte/", usePopup: true });
+          zone.append(h("button", { type: "button", class: "btn", style: "width:100%;background:#000;color:#fff;margin:0 0 10px", onclick: async () => {
+            try { const r = await AppleID.auth.signIn(); const n = r.user && r.user.name ? [r.user.name.firstName, r.user.name.lastName].filter(Boolean).join(" ") : ""; entrer("apple", r.authorization.id_token, n); }
+            catch (e) { if (!(e && e.error === "popup_closed_by_user")) msg.append(h("div", { class: "alerte bad" }, "Connexion Apple impossible pour le moment.")); }
+          } }, "  Continuer avec Apple"));
+        } catch (e) {}
+      }
+      if (zone.children.length) zone.append(h("p", { style: "text-align:center;color:#6b7280;font-size:13px;margin:4px 0 12px" }, "ou avec votre e-mail"));
+    }).catch(() => {});
+    return h("div", {}, zone, msg);
+  }
 
   let ban = null;     // compte suspendu : infos + identifiants gardés en mémoire pour la réclamation
   let etape = null;   // { vid, but, masque, minutes, depuis } quand on attend le code reçu par e-mail
@@ -160,6 +200,7 @@
           h("div", { class: "onglets" },
             h("button", { class: mode === "connexion" ? "actif" : "", onclick: () => { mode = "connexion"; etape = null; rendre(); } }, "Connexion"),
             h("button", { class: mode === "inscription" ? "actif" : "", onclick: () => { mode = "inscription"; etape = null; rendre(); } }, "Créer un compte")),
+          social(),
           formulaire(),
           insc && type === "commerce" ? h("ul", { class: "avantages" }, h("li", {}, "Formule Gratuit : 1 adresse, sans carte bancaire"), h("li", {}, "Vous choisissez ensuite Gratuit, Standard ou Premium"), h("li", {}, "Nous vérifions votre fiche avant de la publier")) : null),
           h("p", { class: "auth-pied" }, h("a", { href: "/tarifs/" }, "Voir les tarifs"), " · ", h("a", { href: "/" }, "Retour à la carte"))));
