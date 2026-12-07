@@ -37,7 +37,8 @@
   let cfg = {}; try { const c = await api("GET", "auth/config"); cfg = (c && c.social) || {}; } catch (e) {}
   // Google refuse la connexion dans une appli qui affiche un site (WebView) et dans les navigateurs intégrés de Facebook/Instagram : on ne propose pas un bouton qui ne marcherait pas.
   const UA = navigator.userAgent || "", coque = (/iPhone|iPad|iPod/.test(UA) && !/Safari\//.test(UA)) || /; wv\)|FBAN|FBAV|Instagram|Line\//.test(UA);
-  if (coque) cfg.google = null;
+  const natif = window.nxApp === "ios" && !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nxGoogle);   // appli iOS récente : connexion Google faite par l'appli elle-même
+  if (coque && !natif) cfg.google = null;
   let choixMail = !(cfg.google || cfg.apple);   // sans Google/Apple activés, on montre directement le formulaire e-mail
   function social() {
     const zone = h("div", { class: "social" }), msg = h("div", {});
@@ -51,7 +52,10 @@
     };
     (async () => {
       if (!cfg.google && !cfg.apple) return;
-      if (cfg.google) {
+      if (cfg.google && natif) {
+        window.nxGoogleNatif = jeton => { if (jeton) entrer("google", jeton); };
+        zone.append(h("button", { type: "button", class: "btn", style: "width:100%;background:#fff;color:#1f1f1f;border:1px solid #dadce0;margin:0 0 10px;font-weight:600", onclick: () => { try { window.webkit.messageHandlers.nxGoogle.postMessage("go"); } catch (e) {} } }, "Continuer avec Google"));
+      } else if (cfg.google) {
         const g = h("div", { style: "display:flex;justify-content:center;margin:0 0 10px;min-height:44px" });
         zone.append(g);
         try {
